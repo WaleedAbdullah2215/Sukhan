@@ -23,9 +23,12 @@ function distance(a,b) {
 }
 function queryText(value) {
   return normalize(value)
-    .replace(/^(?:what does|what is|meaning of|define|explain|complete|identify|who wrote|who was|who is)\s+/, '')
+    .replace(/^(?:what does|what is(?: the meaning of)?|meaning of|define|explain|complete|identify|who wrote|who was|who is)\s+/, '')
+    .replace(/^(?:اس شعر کو مکمل کریں|یہ شعر کس کا ہے|مطلب بتائیں|معنی بتائیں)\s+/, '')
     .replace(/ (?:mean(?:ing)?|in)(?: (?:in|urdu|english|poetry|literature))*$/, '')
-    .replace(/ (?:ka matlab(?: kya hai)?|meaning)$/, '');
+    .replace(/ (?:k[ai] (?:matlab|maani|meaning)(?: kya hai)?|kya hota hai|meaning)$/, '')
+    .replace(/ (?:ک[اے] (?:مطلب|معنی)(?: کیا (?:ہے|ہیں))?|کا مفہوم|یہ شعر کس کا ہے|مکمل کریں)$/, '')
+    .trim();
 }
 const indexed = catalog.map(entry => ({
   entry,
@@ -37,7 +40,7 @@ function score(query, candidate) {
   const a = phonetic(query), b = phonetic(candidate);
   if (a === b) return 0.97;
   if (a.length >= 7 && (' '+b+' ').includes(' '+a+' ')) return a.includes(' ') ? 0.94 : 0.74;
-  if (a.length < 4) return 0;
+  if (a.length < 4 || a.length > b.length / 0.67) return 0;
   const count = a.split(' ').length;
   const parts = b.split(' ');
   const variants = [b];
@@ -51,9 +54,10 @@ export function lookup(value) {
   if (!query) return { matches: [] };
   const matches = indexed.map(({entry,candidates}) => ({entry,score:Math.max(...candidates.map(candidate => score(query,candidate)))}))
     .filter(match => match.score >= 0.63).sort((a,b)=>b.score-a.score);
-  const first = matches[0];
-  const direct = first && (first.score >= 0.94 || first.score >= 0.78 && first.score - (matches[1]?.score || 0) >= 0.09);
-  return { entry:direct ? first.entry : null, approximate:!!direct && first.score < 0.94, matches:matches.slice(0,4).map(match=>match.entry) };
+  const [first,second] = matches;
+  const gap = first ? first.score - (second?.score || 0) : 0;
+  const direct = first && (first.score === 1 && gap > 0 || first.score >= 0.94 && gap >= 0.02 || first.score >= 0.78 && gap >= 0.09);
+  return { entry:direct ? first.entry : null, approximate:!!direct && first.score < 0.97, matches:matches.slice(0,4).map(match=>match.entry) };
 }
 
 export function findTopic(value) {

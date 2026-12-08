@@ -10,11 +10,14 @@ import { createServer } from '../server.mjs';
 test('Urdu, Roman Urdu, phonetic fragments and literary questions resolve to the same editorial entries',()=>{
   const cases={
     'What does hijr mean in Urdu poetry?':'hijr', 'ہِجر':'hijr', 'hijar':'hijr',
-    'Gawara':'gavaaraa', 'Khasara':'khasaara', 'Sar e aaina':'sar-e-aaina', 'Pas e aina':'pas-e-aaina',
+    'ہجر کا مطلب کیا ہے؟':'hijr', 'vasl ka matlab kya hai':'vasl',
+    'What is the meaning of Khudi?':'khudi', 'Gawara':'gavaaraa', 'Khasara':'khasaara', 'Sar e aaina':'sar-e-aaina', 'Pas e aina':'pas-e-aaina',
     'Dil e nadan tujhe howa kia h':'dil-e-nadan', 'آخر اس درد کی دوا کیا ہے':'dil-e-nadan',
     'Teri har baat mohabbat mein gawara kar ke':'gawara-ghazal', 'Parveen Shakir':'parveen-shakir'
   };
   for (const [query,id] of Object.entries(cases)) assert.equal(lookup(query).entry?.id,id,query);
+  assert.equal(lookup('Dil e nadan tujhe howa kia h').approximate,true);
+  assert.equal(lookup('I want to know whether two different poets wrote something about hijr').entry,null);
   assert.equal(lookup('a mysterious line that has no catalog entry').entry,null);
   assert.equal(findTopic('poetry about loneliness')[0],'Tanhaai');
   for (const entry of poems) {
