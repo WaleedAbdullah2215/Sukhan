@@ -161,6 +161,7 @@ function resultEntry(entry) {
     '<div class="actions">'+(entry.type==='word'?btn('speak','Pronounce','outline','sound',entry.id):'')+
     (isPoetry?btn('copy-urdu','Copy Urdu','outline','copy',entry.id)+btn('copy-roman','Copy Roman Urdu','outline','copy',entry.id):'')+
     (entry.type==='shair'?btn('share','Make a poetry card','outline','share',entry.id):'')+
+    (Object.hasOwn(byId,entry.id)?btn('copy-entry-link','Copy entry link','outline','copy',entry.id):'')+
     (saved?btn('annotate','Notes & collections','outline','library',entry.id):'')+'</div>'+
     (entry.work?source(entry.work,'View complete ghazal at source'):'')+
     '</article>'+(entry.type!=='poet'?depthPanel(entry):'')+
@@ -232,9 +233,13 @@ function render() {
   const view={home,discover,library,settings,results};
   main.innerHTML=view[page]();
 }
-function enterResult() {
+function enterResult(entry,replacingSearch=false) {
   page='results';
-  history.pushState({sukhanResult:true},'', '/#result');
+  const hash=entry?'#entry/'+entry.id:'#result';
+  if (location.hash!==hash) {
+    if (replacingSearch) history.replaceState(null,'',hash);
+    else history.pushState(null,'',hash);
+  }
   window.scrollTo(0,0);
 }
 function showEntry(entry,query='',isApproximate=false) {
@@ -248,7 +253,7 @@ function showEntry(entry,query='',isApproximate=false) {
   pending=false;
   noMatch=null;
   if (query) { record(state,query,entry); commit(); }
-  if (page!=='results') enterResult();
+  enterResult(entry,Boolean(query) && location.hash==='#result');
   render();
 }
 async function api(path,data) {
@@ -272,7 +277,7 @@ async function runSearch(raw) {
   }
   const themeMatch=findTopic(query);
   if (themeMatch) { topic=themeMatch[0]; navigate('discover'); return; }
-  if (page!=='results') enterResult();
+  enterResult();
   const id=++requestId;
   queryText=query;
   active=null;
@@ -485,6 +490,7 @@ document.addEventListener('click',async event=>{
     case 'image': imageSheet(); break;
     case 'open-settings': closeSheet(); navigate('settings'); break;
     case 'focus-query': closeSheet(); document.querySelector('#query').focus(); break;
+    case 'copy-entry-link': await copy(new URL('#entry/'+value,location.href).href); break;
     case 'copy-link': await copy(location.origin+'/?q='); break;
     case 'install': if(installPrompt) { await installPrompt.prompt(); installPrompt=null; render(); } break;
   }
@@ -560,11 +566,14 @@ document.addEventListener('submit',async event=>{
   }
   if(form.id==='review-form') { closeSheet(); putQuery(data.get('query')); runSearch(data.get('query')); }
 });
-window.addEventListener('hashchange',()=>{
+function openRoute() {
   const route=location.hash.slice(1);
-  if(route==='result' && active) {page='results'; render(); window.scrollTo(0,0);}
+  const match=/^entry\/([a-z0-9-]+)$/.exec(route);
+  const entry=match && entryFor(match[1]);
+  if (entry) showEntry(entry);
   else startPage(route);
-});
+}
+window.addEventListener('hashchange',openRoute);
 window.addEventListener('beforeinstallprompt',event=>{
   event.preventDefault(); installPrompt=event; if(page==='settings') render();
 });
@@ -573,7 +582,7 @@ window.addEventListener('storage',event=>{ if(event.key==='sukhan-v1'){ state=lo
 theme();
 dialog.dataset.flash='';
 dialog.dataset.word='';
-startPage(location.hash.slice(1));
+openRoute();
 const queryParams=new URLSearchParams(location.search);
 const incoming=queryParams.get('q') || queryParams.get('text') || (queryParams.has('share')?queryParams.get('title') || queryParams.get('url'):'');
 if (incoming) history.replaceState(null,'',location.pathname);

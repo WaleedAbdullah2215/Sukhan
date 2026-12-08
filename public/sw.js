@@ -1,4 +1,4 @@
-const cacheName='sukhan-shell-v3';
+const cacheName='sukhan-shell-v4';
 const shell=['/','/index.html','/style.css','/app.mjs','/card.mjs','/icons.mjs','/catalog.mjs','/search.mjs','/storage.mjs','/app.webmanifest','/assets/nastaliq.ttf','/assets/cormorant.ttf','/assets/rose.webp','/assets/ghalib.webp','/assets/icon-192.png','/assets/icon-512.png'];
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(cacheName).then(cache=>cache.addAll(shell)));
@@ -9,9 +9,9 @@ self.addEventListener('activate',event=>{
 self.addEventListener('fetch',event=>{
   const url=new URL(event.request.url);
   if(event.request.method!=='GET'||url.origin!==self.location.origin||url.pathname.startsWith('/api/')) return;
-  if(event.request.mode==='navigate') {
-    event.respondWith(fetch(event.request).catch(()=>caches.match('/index.html')));
+  if(event.request.mode==='navigate' && ['/', '/index.html'].includes(url.pathname)) {
+    event.respondWith(caches.open(cacheName).then(async cache=>(await cache.match('/index.html'))||fetch(event.request)));
   } else if(shell.includes(url.pathname)) {
-    event.respondWith(caches.match(event.request).then(hit=>hit||fetch(event.request)));
+    event.respondWith(caches.open(cacheName).then(async cache=>(await cache.match(event.request))||fetch(event.request)));
   }
 });
