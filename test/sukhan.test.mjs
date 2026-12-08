@@ -40,6 +40,7 @@ test('library reload keeps annotations, deduplicates history, and removes saved 
   assert.equal(Object.keys(state.history).length,1);
   assert.equal(state.history.hijr.note,'A note');
   assert.equal(state.saved.hijr.entry.urdu,'ہجر');
+  assert.equal(state.saved.hijr.note,'A note');
   removeSaved(state,'hijr');
   assert.deepEqual(state.collections.ishq.ids,[]);
   state.settings.history=false;

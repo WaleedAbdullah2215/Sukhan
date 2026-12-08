@@ -176,11 +176,11 @@ function results() {
 }
 function library() {
   const collection=state.collections[collectionId];
-  const filters=[['recent','Recent'],['word','Words'],['shair','Ashaar'],['ghazal','Ghazals'],['poet','Poets'],['learned','Learned vocabulary'],['collections','Collections']];
+  const filters=[['recent','Recent'],['saved','All saved'],['word','Words'],['shair','Ashaar'],['ghazal','Ghazals'],['poet','Poets'],['learned','Learned vocabulary'],['collections','Collections']];
   const needle=normalize(librarySearch);
   const recent=libraryFilter==='recent'||libraryFilter==='learned';
   const rows=(recent?recentRows():Object.entries(state.saved)).filter(([id,row])=>
-    (collection?collection.ids.includes(id):libraryFilter==='recent'||libraryFilter==='learned'&&row.entry.type==='word'||libraryFilter===row.entry.type)&&
+    (collection?collection.ids.includes(id):['recent','saved'].includes(libraryFilter)||libraryFilter==='learned'&&row.entry.type==='word'||libraryFilter===row.entry.type)&&
     (!needle||normalize([row.entry.title,row.entry.urdu,row.entry.roman,row.entry.meaning,row.entry.romanMeaning,row.entry.detail,row.entry.deep,row.query,row.queries?.join(' '),row.note,row.tags.join(' '),byId[row.entry.poet]?.title].filter(Boolean).join(' ')).includes(needle)));
   rows.sort(([,a],[,b])=>order==='name'?a.entry.title.localeCompare(b.entry.title):order==='old'?a.date.localeCompare(b.date):b.date.localeCompare(a.date));
   const collections=Object.entries(state.collections).filter(([,item])=>!needle||normalize(item.name).includes(needle));
@@ -189,7 +189,7 @@ function library() {
     rows.map(([id,row])=>entryRow(row.entry,recent?row.query+' · '+new Date(row.date).toLocaleDateString():row.note,
       mini(recent?'recent-notes':'annotate','Edit notes and tags','settings',id)+
       mini(recent?'delete-recent':collection?'remove-collection-item':'favorite',recent?'Delete search':collection?'Remove from collection':'Remove from library','trash',id))).join('');
-  const empty=libraryFilter==='recent'?hint('A place for what you learn','Search for a word or shair and find it here again.'):
+  const empty=needle?hint('No matching entries','Try another title, word, or tag.'):libraryFilter==='recent'?hint('A place for what you learn','Search for a word or shair and find it here again.'):
     libraryFilter==='collections'&&!collection?hint('Make a reading collection','Create a collection, then add entries through Notes & collections on any saved result.'):
       hint('Nothing on this shelf yet','Save an entry or adjust your filters.');
   return searchForm()+heading(collection?.name || 'Your Library','Return to the words, voices, and verses you’ve kept.')+
@@ -197,6 +197,7 @@ function library() {
     '<form id="library-filter-form" class="controls"><input type="search" name="text" class="field" aria-label="Search library" placeholder="Search your library" value="'+escape(librarySearch)+'">'+
     '<select class="field" name="order" aria-label="Sort library">'+[['new','Newest first'],['old','Oldest first'],['name','Title']].map(([value,label])=>'<option value="'+value+'"'+(order===value?' selected':'')+'>'+label+'</option>').join('')+
     '</select><button class="outline">Filter</button>'+btn('new-collection','New collection','outline','plus')+'</form>'+
+    (collection?'<div class="actions">'+btn('export-collection','Export collection','outline','share',collectionId)+'</div>':'')+
     '<div class="entry-list">'+(content||empty)+'</div>';
 }
 function setting(key,label,description,options) {
@@ -400,6 +401,11 @@ function download(content,type,name) {
   anchor.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+function libraryText(title,rows) {
+  const entries=rows.map(row=>[row.query,row.entry.title,row.entry.urdu,row.entry.roman,row.entry.meaning,
+    row.entry.detail,byId[row.entry.poet]?.title,row.entry.source,row.note,row.tags.join(', ')].filter(Boolean).join('\n'));
+  return [title,...entries].join('\n\n');
+}
 function closeSheet() {
   recognition?.abort();
   if (dialog.open) dialog.close();
@@ -464,9 +470,15 @@ document.addEventListener('click',async event=>{
     case 'export-json':
       download(JSON.stringify({version:1,...state},null,2),'application/json','sukhan-library.json'); break;
     case 'export-text': {
-      const print=row=>[row.query,row.entry.title,row.entry.urdu,row.entry.roman,row.entry.meaning,row.entry.detail,byId[row.entry.poet]?.title,row.entry.source,row.note,row.tags.join(', ')].filter(Boolean).join('\n');
       const sections=[['Saved entries',Object.values(state.saved)],['Recent searches',recentRows().map(([,row])=>row)],...Object.values(state.collections).map(item=>[item.name,item.ids.map(id=>state.saved[id]).filter(Boolean)])];
-      download(sections.map(([title,rows])=>title+'\n'+rows.map(print).join('\n\n')).join('\n\n'),'text/plain;charset=utf-8','sukhan-library.txt'); break;
+      download(sections.map(([title,rows])=>libraryText(title,rows)).join('\n\n'),'text/plain;charset=utf-8','sukhan-library.txt'); break;
+    }
+    case 'export-collection': {
+      const item=state.collections[value];
+      if (!item) break;
+      const entries=item.ids.map(id=>state.saved[id]).filter(Boolean);
+      const filename=item.name.replace(/[^\p{L}\p{N}-]+/gu,'-').replace(/^-+|-+$/g,'') || 'collection';
+      download(libraryText(item.name,entries),'text/plain;charset=utf-8','sukhan-'+filename+'.txt'); break;
     }
     case 'voice': beginVoice(); break;
     case 'start-voice': listen(); break;

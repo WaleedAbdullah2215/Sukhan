@@ -23,5 +23,7 @@ export function removeSaved(state,id) {
   for (const collection of Object.values(state.collections)) collection.ids=collection.ids.filter(item=>item!==id);
 }
 export function saveEntry(state,entry) {
-  state.saved[entry.id] ||= {entry,date:new Date().toISOString(),note:'',tags:[]};
+  if (state.saved[entry.id]) return;
+  const recent=Object.values(state.history).find(row=>row.entry.id===entry.id);
+  state.saved[entry.id]={entry,date:new Date().toISOString(),note:recent?.note || '',tags:[...(recent?.tags || [])]};
 }
