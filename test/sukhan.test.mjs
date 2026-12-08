@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { once } from 'node:events';
 import http from 'node:http';
+import { setTimeout as delay } from 'node:timers/promises';
 import { byId, poems } from '../public/catalog.mjs';
 import { lookup, findTopic } from '../public/search.mjs';
 import { load, persist, record, saveEntry, removeSaved } from '../public/storage.mjs';
@@ -68,6 +69,7 @@ test('API validates provider results, retrieves local attributions and keeps OCR
       kind:'word',urdu:'لفظ',title:'Provider entry',origin:'Arabic',pronunciation:'lafz',meaning:'Word',
       romanMeaning:'lafz', detail:'A term.',deep:'',example:'',synonyms:[],antonyms:[],alternatives:[],related:[]
     };
+    if(mode==='word') await delay(70);
     if(mode==='invalid') result={text:123};
     if(mode==='ocr') {
       assert.equal(payload.input[0].content[0].type,'input_image');
@@ -83,13 +85,16 @@ test('API validates provider results, retrieves local attributions and keeps OCR
   assert.equal((await response.json()).entry.poet,'rahat-indori');
   assert.equal(calls,0);
   assert.equal((await (await post('search',{query:'an unfamiliar term',online:false})).json()).entry,null);
-  const online=await (await post('search',{query:'an unfamiliar term',online:true})).json();
+  const [online,concurrent]=await Promise.all(['an unfamiliar term','An unfamiliar term'].map(async query=>(await post('search',{query,online:true})).json()));
+  assert.deepEqual(concurrent,online);
   assert.equal(online.entry.generated,true);
   assert.equal(online.entry.poet,undefined);
   assert.equal((await (await post('search',{query:'an unfamiliar term',online:true})).json()).entry.id,online.entry.id);
   assert.equal(calls,1);
   mode='invalid';
   assert.equal((await post('search',{query:'another unfamiliar term',online:true})).status,502);
+  mode='word';
+  assert.equal((await post('search',{query:'another unfamiliar term',online:true})).status,200);
   mode='ocr';
   assert.deepEqual(await (await post('ocr',{image:'data:image/jpeg;base64,YQ=='})).json(),{text:'ہجر'});
   assert.equal((await post('ocr',{image:'data:text/html;base64,YQ=='})).status,400);
