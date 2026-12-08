@@ -1,0 +1,18 @@
+{
+  "id": "/",
+  "name": "Sukhan — Urdu Poetry Companion",
+  "short_name": "Sukhan",
+  "description": "Every word, a world within.",
+  "start_url": "/",
+  "scope": "/",
+  "lang": "en",
+  "display": "standalone",
+  "background_color": "#f7f3e9",
+  "theme_color": "#f7f3e9",
+  "icons": [
+    {"src":"/assets/icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},
+    {"src":"/assets/icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}
+  ],
+  "shortcuts": [{"name":"Ask Sukhan","short_name":"Ask Sukhan","url":"/?quick=1","icons":[{"src":"/assets/icon-192.png","sizes":"192x192"}]}],
+  "share_target": {"action":"/?share=1","method":"GET","params":{"title":"title","text":"text","url":"url"}}
+}

@@ -1,0 +1,27 @@
+const paths = {
+  home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
+  discover:'<circle cx="12" cy="12" r="9"/><path d="m15.8 8.2-2 5.6-5.6 2 2-5.6z"/>',
+  library:'<path d="M4 5v14M8 5v14m4-14v14m3-13 4-1 4 13-4 1z"/>',
+  settings:'<circle cx="12" cy="12" r="3"/><path d="m9 3-.7 3-2.7 1.6-3-.9-1 2 2.2 2.2V14L1.7 16l1.3 2.1 3-.7 2.6 1.6.7 2.7h3.5l.7-2.7 2.8-1.6 2.9.7 1.2-2.1-2.1-2.2v-2.9l2.1-2.1-1.2-2.1-2.9.8-2.8-1.6L13 3z" transform="translate(1 0)"/>',
+  moon:'<path d="M20.4 15.2A8.8 8.8 0 0 1 8.8 3.6 9 9 0 1 0 20.4 15.2Z"/>',
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19m0-14-1.5 1.5m-11 11L5 19"/>',
+  search:'<circle cx="10.8" cy="10.8" r="6.4"/><path d="m16 16 4.5 4.5"/>',
+  mic:'<rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11.5a7 7 0 0 0 14 0M12 19v3m-3 0h6"/>',
+  image:'<rect x="3.5" y="4" width="17" height="16" rx="2"/><circle cx="9" cy="9" r="1.3"/><path d="m4 17 4-3.7 3 2.2 3.5-5L20 17"/>',
+  arrow:'<path d="M4 12h15m-6-6 6 6-6 6"/>',
+  diagonal:'<path d="M6 18 18 6M8 6h10v10"/>',
+  chevron:'<path d="m9 18 6-6-6-6"/>',
+  close:'<path d="m5 5 14 14M19 5 5 19"/>',
+  spark:'<path d="M12 2.5c.7 6 3.5 8.8 9.5 9.5-6 .7-8.8 3.5-9.5 9.5-.7-6-3.5-8.8-9.5-9.5 6-.7 8.8-3.5 9.5-9.5Z"/>',
+  bookmark:'<path d="M6 4h12v17l-6-4-6 4z"/>',
+  book:'<path d="M12 6.5C8.7 4 6.4 4 3 5v14c3.4-1 5.7-1 9 1.5 3.3-2.5 5.6-2.5 9-1.5V5c-3.4-1-5.7-1-9 1.5zm0 0v14"/>',
+  sound:'<path d="M3 9h4l5-4v14l-5-4H3zM16 9a4 4 0 0 1 0 6m2.5-8.5a7.5 7.5 0 0 1 0 11"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+  share:'<path d="M12 16V3M7 8l5-5 5 5M5 12v8h14v-8"/>',
+  plus:'<path d="M12 4v16M4 12h16"/>',
+  trash:'<path d="M4 6h16M9 6V3h6v3m3 0-1 15H7L6 6m4 4v7m4-7v7"/>',
+  shuffle:'<path d="M3 6h3c4 0 7 12 12 12h3m-4-4 4 4-4 4M3 18h3c4 0 7-12 12-12h3m-4-4 4 4-4 4"/>',
+  layers:'<path d="m12 3 9 5-9 5-9-5zm-9 9 9 5 9-5m-18 4 9 5 9-5"/>'
+};
+export const icon = (name, size=20) => '<svg aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">'+(paths[name] || '')+'</svg>';

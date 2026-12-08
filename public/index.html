@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f7f3e9">
+  <meta name="description" content="Discover Urdu words, find a half-remembered shair, and keep a personal library of Urdu poetry.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Sukhan — Urdu Poetry Companion</title>
+  <link rel="icon" href="/assets/icon-192.png">
+  <link rel="apple-touch-icon" href="/assets/icon-192.png">
+  <link rel="manifest" href="/app.webmanifest">
+  <link rel="preload" href="/assets/nastaliq.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.mjs"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="top"><div class="shell top-inner">
+    <a class="brand" href="#home" aria-label="Sukhan home"><span class="brand-mark ur" lang="ur">سخن</span><span class="brand-name">Sukhan<small>URDU POETRY COMPANION</small></span></a>
+    <nav class="desktop-nav" id="desktop-nav" aria-label="Primary"></nav>
+    <button class="icon-button appearance" type="button" data-action="theme" aria-label="Toggle appearance"></button>
+  </div></header>
+  <main id="content" class="shell" tabindex="-1">
+    <div class="startup" aria-label="Sukhan is loading">
+      <div class="ur" dir="rtl" lang="ur">سخن</div>
+      <strong>SUKHAN</strong><p>Every word, a world within.</p>
+    </div>
+  </main>
+  <footer class="shell footer"><span class="footer-brand">Sukhan <span class="ur" lang="ur">سخن</span></span><span>Every word, a world within.</span></footer>
+  <nav class="mobile-nav" id="mobile-nav" aria-label="Primary"></nav>
+  <dialog id="sheet" aria-labelledby="sheet-title"></dialog>
+  <div class="toast" id="toast" role="status"></div>
+  <noscript>Sukhan uses JavaScript to search and preserve your library. Enable it to continue.</noscript>
+</body>
+</html>
