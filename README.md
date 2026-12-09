@@ -6,9 +6,10 @@ Sukhan is an installable mobile web app for Urdu vocabulary and poetry. It uses 
 
 ## Run locally
 
-Requires Node.js 22 or newer. The app has no npm dependencies.
+Requires Node.js 22 or newer. The Neon driver enables optional hosted storage.
 
 ```sh
+npm ci
 npm start
 ```
 
@@ -61,7 +62,7 @@ The private room is optional. The public app still opens normally with no accoun
 
 The editor can compose or import selections, check catalog matches, review and preview drafts, and plan delivery by date or by collection order, shuffle, priority, or theme. Plain text imports use blank lines between verses. JSON accepts an array of entries. CSV uses headers. Both support `urdu`, `roman`, `poet`, `meaning`, `romanMeaning`, `detail`, `vocabulary`, `theme`, `source`, `note`, and `date` (`YYYY-MM-DD`). At minimum add a verse and a short meaning before saving. Screenshot transcription requires a configured vision provider and explicit consent. Only supplied selections can become letters.
 
-The private room uses the configured time zone and makes the current day's selection on the reader's first visit or when the editor delivers it manually. It snapshots the delivered letter for the archive. The reader can keep letters, react, and reply. The editor can read and respond. Personal search preferences and bookmarks are scoped to each profile on the current device. Private letters and replies live on the server at `SUKHAN_PRIVATE_FILE`. For a deployed instance, mount that file's parent directory on a durable private volume and include it in private backups. Run one server instance for this file-backed store. In-memory sign-in sessions expire after seven days and are reset by a server restart.
+The private room uses the configured time zone and makes the current day's selection on the reader's first visit or when the editor delivers it manually. It snapshots the delivered letter for the archive. The reader can keep letters, react, and reply. The editor can read and respond. Personal search preferences and bookmarks are scoped to each profile on the current device. Private letters and replies live in Neon when `DATABASE_URL` is set, or on the server at `SUKHAN_PRIVATE_FILE` otherwise. Include the selected store in private backups. Run one server instance for this file-backed store. In-memory sign-in sessions expire after seven days and are reset by a server restart.
 
 For Home Screen and Lock Screen widgets and optional daily reading reminders, see [the iPhone companion setup](ios/README.md). The widgets display public vocabulary and a doorway to the reading room.
 
@@ -76,3 +77,10 @@ The envelope uses a 120 ms press response, a 260 ms flap turn and a 490 ms paper
 ### Our 100 Days of Poetry
 
 From **All-time favorites**, open **Prepare a letter**, review its text and meaning, and check **Approve for Our 100 Days of Poetry** before saving. The book starts with the first such delivery. Each reading-room date contributes at most one page. It uses your existing delivery time and waits on days with no eligible approved poem. Regular selections can resume after page 100. Roha can browse earlier pages and keep a memory on any page. The memory is visible only to her.
+
+
+### Free hosted deployment
+
+Use the included `render.yaml` Blueprint on a Render Free web service and a separate Neon Free project. Set `DATABASE_URL` to the Neon Postgres connection URL and enter the two private access keys and display names as Render environment values. Leave `SUKHAN_COOKIE_INSECURE` unset on HTTPS and leave `AI_API_KEY` unset to avoid model charges. The database table is initialized on first authenticated access. Upload the anthology through the editor's private import form, or initialize the database from an existing private room backup by setting `DATABASE_URL` and `SUKHAN_PRIVATE_FILE` on a trusted machine and opening its private room once before starting the hosted service. A pre-existing database row takes precedence.
+
+Render Free may sleep when idle. On reopening, the reader's first visit checks and delivers the current eligible letter. A sleeping instance cannot deliver at an exact clock time. Neon keeps the private room across server restarts. Use the included provider subdomain to avoid buying a domain, and keep both accounts on their Free plans.

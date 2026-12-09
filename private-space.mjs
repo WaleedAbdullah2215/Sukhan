@@ -1,3 +1,4 @@
+import { postgresStore } from './postgres-store.mjs';
 import { mergeAnthology, similarSources, literaryKinds, letterCategories } from './anthology.mjs';
 import { normalize } from './public/search.mjs';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
@@ -53,6 +54,14 @@ export function createPrivateSpace(config, { json, body, rate, RequestError }) {
   }));
   const enabled = profiles.every(role => credentials[role].key) && !timingSafeEqual(credentials.editor.key, credentials.reader.key);
   if (!enabled) return null;
+  const database=config.DATABASE_URL?postgresStore(config.DATABASE_URL):null;
+  let revision;
+  let operations=Promise.resolve();
+  function serialize(task) {
+    const result=operations.then(task);
+    operations=result.catch(()=>{});
+    return result;
+  }
   const file = resolve(config.SUKHAN_PRIVATE_FILE || '.sukhan-private/space.json');
   const calendar = new Intl.DateTimeFormat('en-CA', { timeZone: config.SUKHAN_TIME_ZONE || 'Asia/Dubai', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23' });
   function clock() {
@@ -69,26 +78,44 @@ export function createPrivateSpace(config, { json, body, rate, RequestError }) {
   }
   const sessions = new Map();
   const cookieName = 'sukhan_private';
-  function save(next) {
+  async function save(next) {
+    if (database) {
+      const row=await database.write(next,revision);
+      if (!row) {
+        ({state,revision}=await database.read());
+        throw new RequestError(409,'This room changed in another session. Refresh and retry.');
+      }
+      ({state,revision}=row);
+      return;
+    }
+    saveFile(next);
+  }
+  function saveFile(next) {
     mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
     const tmp = file + '.' + randomUUID() + '.tmp';
     writeFileSync(tmp, JSON.stringify(next), { mode: 0o600, flag: 'wx' });
     renameSync(tmp, file);
     state = next;
   }
+  async function connect() {
+    if (database && revision===undefined) ({state,revision}=await database.initialize(state));
+  }
   if (config.SUKHAN_ANTHOLOGY_FILE) {
     const anthology=mergeAnthology(state.anthology || {},JSON.parse(readFileSync(resolve(config.SUKHAN_ANTHOLOGY_FILE),'utf8')));
-    if (Object.keys(anthology).length!==Object.keys(state.anthology || {}).length) save({...state,anthology});
+    if (Object.keys(anthology).length!==Object.keys(state.anthology || {}).length) {
+      if (database) state={...state,anthology};
+      else saveFile({...state,anthology});
+    }
   }
   function setCookie(res, token, age) {
     res.setHeader('Set-Cookie', cookieName + '=' + token + '; Path=/api/private; HttpOnly; SameSite=Strict; Max-Age=' + age +
       (config.SUKHAN_COOKIE_INSECURE === '1' ? '' : '; Secure'));
   }
-  function publish(day) {
+  async function publish(day) {
     const entry = nextSelection(state, day);
     if (!entry) return;
     const page=entry.forBook?bookPages(state).length+1:null;
-    save({ ...state, letters: { ...state.letters, [day]: { day, entry: { ...entry }, page, reaction: false, kept: false, replies: [] } } });
+    await save({ ...state, letters: { ...state.letters, [day]: { day, entry: { ...entry }, page, reaction: false, kept: false, replies: [] } } });
   }
   function validateEntry(input, previous) {
     if (!input || typeof input !== 'object') throw new RequestError(400, 'Provide a poetry entry.');
@@ -116,8 +143,11 @@ export function createPrivateSpace(config, { json, body, rate, RequestError }) {
     };
   }
   function deliverWhenDue() {
-    const {day,time}=clock();
-    if (state.rules.time && time>=state.rules.time) publish(day);
+    return serialize(async()=>{
+      if (database && revision===undefined) return;
+      const {day,time}=clock();
+      if (state.rules.time && time>=state.rules.time) await publish(day);
+    });
   }
   async function handle(req, res, pathname) {
     if (req.headers['sec-fetch-site'] === 'cross-site') throw new RequestError(403, 'Open the private room in Sukhan.');
@@ -128,9 +158,12 @@ export function createPrivateSpace(config, { json, body, rate, RequestError }) {
     const role = sessions.get(token)?.role;
     if (action === 'workspace' && req.method === 'GET') {
       if (!role) throw new RequestError(401, 'Enter your access key to open the private room.');
-      const day = today();
-      if (role === 'reader' && clock().time >= (state.rules.time || '00:00')) publish(day);
-      return json(res, 200, workspace(role, day));
+      return serialize(async()=>{
+        await connect();
+        const day=today();
+        if (role==='reader' && clock().time >= (state.rules.time || '00:00')) await publish(day);
+        return json(res,200,workspace(role,day));
+      });
     }
     if (req.method !== 'POST') throw new RequestError(405, 'Method unavailable.');
     if (req.headers['content-type']?.split(';')[0].trim() !== 'application/json') throw new RequestError(415, 'Send JSON.');
@@ -154,18 +187,24 @@ export function createPrivateSpace(config, { json, body, rate, RequestError }) {
       return json(res, 200, { signedIn: false });
     }
     if (!role) throw new RequestError(401, 'Enter your access key to open the private room.');
+    return serialize(async()=>{
+      await connect();
+      return change(res,role,action,input);
+    });
+  }
+  async function change(res,role,action,input) {
     const day = today();
     if (role === 'editor' && action === 'seed-anthology') {
       let anthology;
       try { anthology=mergeAnthology(state.anthology || {},input.collection); }
       catch (error) { throw new RequestError(400,error.message); }
-      save({...state,anthology});
+      await save({...state,anthology});
       return json(res,200,workspace(role,day));
     }
     if (role === 'editor' && action === 'annotate') {
       const item=state.anthology?.[input.id];
       if (!item) throw new RequestError(404,'This source is unavailable.');
-      save({...state,anthology:{...state.anthology,[item.id]:{...item,
+      await save({...state,anthology:{...state.anthology,[item.id]:{...item,
         kind:literaryKinds.includes(input.kind)?input.kind:item.kind, personal:input.personal===true,
         favorite:input.favorite===true,annotation:clean(input.annotation,2400),group:clean(input.group,120),
         difficulty:['Beginner','Intermediate','Advanced'].includes(input.difficulty)?input.difficulty:'Unrated'
@@ -177,7 +216,7 @@ export function createPrivateSpace(config, { json, body, rate, RequestError }) {
       const word=typeof input.word==='string' && letter?.entry.vocabulary.split('\n').find(line=>line===input.word);
       if (!word) throw new RequestError(400,'Choose a word from a delivered letter.');
       const garden=state.garden || [];
-      if (!garden.includes(word)) save({...state,garden:[...garden,word]});
+      if (!garden.includes(word)) await save({...state,garden:[...garden,word]});
       return json(res,200,workspace(role,day));
     }
     if (role === 'editor' && ['entry', 'import', 'rules', 'remove', 'move', 'publish'].includes(action)) {
@@ -203,7 +242,7 @@ export function createPrivateSpace(config, { json, body, rate, RequestError }) {
         next.rules = { mode: input.mode, repeat: input.repeat === true, theme: clean(input.theme, 60),
           time:/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(input.time)?input.time:'00:00' };
       } else if (action === 'publish') {
-        publish(day);
+        await publish(day);
         if (!state.letters[day]) throw new RequestError(409, 'Add an eligible selection for today.');
         return json(res, 200, workspace(role, day));
       } else {
@@ -212,7 +251,7 @@ export function createPrivateSpace(config, { json, body, rate, RequestError }) {
         if (action === 'remove') next.queue.splice(index, 1);
         else if (index > 0) [next.queue[index - 1], next.queue[index]] = [next.queue[index], next.queue[index - 1]];
       }
-      save(next);
+      await save(next);
     } else if (['reaction', 'reply', 'keep', 'memory'].includes(action)) {
       if (!Object.hasOwn(state.letters,input.day)) throw new RequestError(404, 'This letter is unavailable.');
       const next = structuredClone(state);
@@ -225,7 +264,7 @@ export function createPrivateSpace(config, { json, body, rate, RequestError }) {
         if (!text || letter.replies.length >= 100) throw new RequestError(400, 'Enter a reply or start a new letter if this conversation is full.');
         letter.replies.push({ role, text, at: new Date().toISOString() });
       } else throw new RequestError(403, 'Only the reader can react to a letter.');
-      save(next);
+      await save(next);
     } else throw new RequestError(403, 'This action is unavailable for your profile.');
     return json(res, 200, workspace(role, day));
   }

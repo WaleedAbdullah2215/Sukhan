@@ -173,8 +173,8 @@ export function createServer(config=process.env) {
   });
   if (privateSpace) {
     let timer;
-    function deliver() {
-      try { privateSpace.deliverWhenDue(); }
+    async function deliver() {
+      try { await privateSpace.deliverWhenDue(); }
       catch { console.error('Private poetry delivery could not be saved.'); }
     }
     server.on('listening',()=>{

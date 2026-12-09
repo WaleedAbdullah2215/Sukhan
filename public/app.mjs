@@ -132,10 +132,12 @@ function discover() {
       '<div class="entry-list">'+(entries.length?entries.map(entry=>entryRow(entry)).join(''):hint('No entries in this theme yet','Explore another theme or search the catalog.'))+'</div>';
   }
   const recommended=picks();
-  return searchForm()+heading('Discover','A reading room for the words and verses worth returning to.')+
-    '<section class="section">'+listTitle('The Daily Page',btn('random','Random shair','text-button','shuffle'))+'<div class="feature-grid">'+poetryCard(dailyPoem)+wordCard(dailyWord)+'</div></section>'+
-    '<section class="section">'+listTitle('Explore by Feeling')+'<div class="tiles">'+topics.map(tile).join('')+'</div></section>'+
-    '<div class="short-grid"><section class="section">'+listTitle('Featured Poet')+entryRow(dailyPoet,dailyPoet.dates)+
+  return '<header class="discover-heading"><div><h1>Discover</h1><p>Follow a word, a feeling, or a voice.</p></div>'+searchForm()+'</header>'+
+    '<section class="discover-spread">'+poetryCard(dailyPoem)+'<aside class="discover-side">'+wordCard(dailyWord)+btn('random','Surprise me with a shair','text-button','shuffle')+'</aside></section>'+
+    '<section class="section discover-themes">'+listTitle('Explore by Feeling')+'<div class="tiles">'+topics.map(tile).join('')+'</div></section>'+
+    '<div class="short-grid discover-index"><section class="section">'+listTitle('Featured Poet')+
+    '<button type="button" class="poet-feature" data-action="entry" data-value="'+dailyPoet.id+'">'+ur(dailyPoet.urdu)+
+    '<span><strong>'+escape(dailyPoet.title)+'</strong><small>'+escape(dailyPoet.dates)+'</small></span>'+icon('arrow',18)+'</button>'+
     '<section class="section" style="margin-top:24px">'+listTitle('Words worth keeping',btn('flash','Flashcards','text-button','layers','0'))+'<div class="entry-list">'+words.filter(entry=>entry!==dailyWord).slice(0,5).map(entry=>entryRow(entry,entry.meaning)).join('')+'</div></section></section>'+
     '<section class="section">'+listTitle('Poets')+'<div class="entry-list">'+poets.filter(entry=>entry!==dailyPoet).map(entry=>entryRow(entry,entry.dates)).join('')+'</div></section></div>'+
     (recommended?'<section class="section">'+listTitle('For you')+'<div class="entry-list">'+recommended+'</div></section>':'');
@@ -153,9 +155,9 @@ function related(entry,entries) {
 function depthPanel(entry) {
   const plain=state.settings.language==='roman' && entry.romanMeaning ? entry.romanMeaning : entry.meaning;
   const texts={quick:plain,detailed:entry.detail || plain,deep:entry.deep || entry.detail || plain};
-  return '<section class="result"><h2>'+(entry.type==='word'?'Meaning and usage':'Interpretation')+'</h2><div class="tabs" aria-label="Explanation depth">'+
+  return '<section class="result interpretation"><h2>'+(entry.type==='word'?'Meaning and usage':'Interpretation')+'</h2><div class="tabs" aria-label="Explanation depth">'+
     [['quick','Quick Meaning'],['detailed','Detailed Meaning'],['deep','Deep Interpretation']].map(([id,label])=>'<button class="chip" type="button" aria-pressed="'+(depth===id)+'" data-action="depth" data-value="'+id+'">'+label+'</button>').join('')+
-    '</div><p>'+escape(texts[depth])+'</p>'+
+    '</div><p class="meaning-copy">'+escape(texts[depth])+'</p>'+
     (entry.romanMeaning?extended(state.settings.language==='roman'?'English meaning':'Roman Urdu meaning',state.settings.language==='roman'?entry.meaning:entry.romanMeaning):'')+
     (entry.type==='word'?
       extended('Pronunciation',entry.pronunciation)+extended('Other meanings',entry.alternatives)+extended('Synonyms',entry.synonyms)+extended('Antonyms',entry.antonyms)+
@@ -170,21 +172,23 @@ function resultEntry(entry) {
     (entry.related || []).includes(item.id)||(item.terms && Object.values(item.terms).includes(entry.id)):
     entry.type==='poet'?item.poet===entry.id||item.type==='poet'&&item.tags.some(tag=>entry.tags.includes(tag)):
     item.type==='shair'&&item.tags.some(tag=>entry.tags.includes(tag)));
-  return '<div class="reading"><article class="result"><div class="card-top"><span class="kicker">'+escape(labels[entry.type])+'</span>'+favorite(entry)+'</div>'+
-    (isPoetry?'<div class="verse ur" dir="rtl" lang="ur">'+tagged(entry.urdu,entry.terms)+'</div>':
+  const tools=
+    '<div class="actions">'+(entry.type==='word'?btn('speak','Pronounce','outline','sound',entry.id):'')+
+    (isPoetry?btn('copy-urdu','Copy Urdu','outline','copy',entry.id)+btn('copy-roman','Copy Roman Urdu','outline','copy',entry.id):'')+
+    (entry.type==='shair'?btn('share','Make a poetry card','outline','share',entry.id):'')+
+    (Object.hasOwn(byId,entry.id)?btn('copy-entry-link','Copy entry link','outline','copy',entry.id):'')+
+    (saved?btn('annotate','Notes & collections','outline','library',entry.id):'')+'</div>'+
+    (entry.work?source(entry.work,'View complete ghazal at source'):'');
+  return '<div class="reading reading-edition"><article class="result entry-edition '+(isPoetry?'edition-verse':entry.type==='word'?'edition-word':'edition-profile')+'"><div class="card-top"><span class="kicker">'+escape(labels[entry.type])+'</span>'+favorite(entry)+'</div>'+
+    (isPoetry?'<h1 class="edition-title">'+escape(entry.title)+'</h1><div class="verse ur" dir="rtl" lang="ur">'+tagged(entry.urdu,entry.terms)+'</div>':
     '<h1>'+escape(entry.title)+'</h1>'+(entry.urdu?'<div class="big-urdu">'+ur(entry.urdu)+'</div>':''))+
     (poet?'<div class="actions" style="justify-content:center">'+btn('entry',poet.title,'text-button','diagonal',poet.id)+'</div>':'')+
     (isPoetry&&state.settings.roman?'<p class="roman" lang="ur-Latn">'+escape(entry.roman)+'</p>':'')+
     '<div class="meta">'+[entry.dates,entry.origin,entry.collection,entry.generated?'AI-generated explanation':isPoetry?'Sourced attribution':'',approximate?'Closest catalog match':''].filter(Boolean).map(value=>'<span>'+escape(value)+'</span>').join(' · ')+
     (entry.source?source(entry.source,'Source reference'):'')+'</div>'+
     (entry.type==='poet'?(entry.portrait?'<figure class="portrait"><img src="'+entry.portrait.path+'" alt="'+escape(entry.portrait.credit)+'" width="294" height="454"><figcaption>'+source(entry.portrait.source,'Portrait credit')+'</figcaption></figure>':'')+'<p>'+escape(entry.meaning)+'</p><p>'+escape(entry.detail)+'</p><h3>Published collections</h3><p>'+escape(entry.books.join(' · '))+'</p>'+source(entry.source+'/ghazals','Browse the poet’s ghazals'):'')+
-    '<div class="actions">'+(entry.type==='word'?btn('speak','Pronounce','outline','sound',entry.id):'')+
-    (isPoetry?btn('copy-urdu','Copy Urdu','outline','copy',entry.id)+btn('copy-roman','Copy Roman Urdu','outline','copy',entry.id):'')+
-    (entry.type==='shair'?btn('share','Make a poetry card','outline','share',entry.id):'')+
-    (Object.hasOwn(byId,entry.id)?btn('copy-entry-link','Copy entry link','outline','copy',entry.id):'')+
-    (saved?btn('annotate','Notes & collections','outline','library',entry.id):'')+'</div>'+
-    (entry.work?source(entry.work,'View complete ghazal at source'):'')+
-    '</article>'+(entry.type!=='poet'?depthPanel(entry):'')+
+    (isPoetry?'':tools)+'</article>'+(entry.type!=='poet'?depthPanel(entry):'')+
+    (isPoetry?'<div class="result edition-tools">'+tools+'</div>':'')+
     (isPoetry&&aiAvailable&&state.settings.online?'<section class="result"><h2>Ask about this verse</h2><form id="followup-form" class="form-line">'+
     '<input class="field" name="question" aria-label="Follow-up question" placeholder="What is the poet referring to here?" required maxlength="450" value="'+escape(followupQuestion)+'"><button class="primary">Ask</button></form>'+
     '<p id="followup-answer" aria-live="polite">'+escape(followup)+'</p></section>':'')+related(entry,context)+'</div>';
@@ -197,7 +201,7 @@ function results() {
 }
 function library() {
   const collection=state.collections[collectionId];
-  const filters=[['recent','Recent'],['saved','All saved'],['word','Words'],['shair','Ashaar'],['ghazal','Ghazals'],['poet','Poets'],['learned','Learned vocabulary'],['collections','Collections']];
+  const filters=[['word','Words'],['shair','Ashaar'],['ghazal','Ghazals'],['poet','Poets'],['learned','Learned vocabulary']];
   const needle=normalize(librarySearch);
   const recent=libraryFilter==='recent'||libraryFilter==='learned';
   const rows=(recent?recentRows():Object.entries(state.saved)).filter(([id,row])=>
@@ -213,13 +217,17 @@ function library() {
   const empty=needle?hint('No matching entries','Try another title, word, or tag.'):libraryFilter==='recent'?hint('A place for what you learn','Search for a word or shair and find it here again.'):
     libraryFilter==='collections'&&!collection?hint('Make a reading collection','Create a collection, then add entries through Notes & collections on any saved result.'):
       hint('Nothing on this shelf yet','Save an entry or adjust your filters.');
-  return searchForm()+heading(collection?.name || 'Your Library','Return to the words, voices, and verses you’ve kept.')+
+  const counts=[['saved','Saved entries',Object.keys(state.saved).length,'bookmark'],['collections','Collections',Object.keys(state.collections).length,'library'],['recent','Recent lookups',Object.keys(state.history).length,'clock']];
+  return '<header class="library-jacket"><div><h1>'+escape(collection?.name || 'Your Library')+'</h1><p>Words and verses worth returning to.</p></div>'+
+    '<div class="shelf-illustration" aria-hidden="true"><i></i><i></i><i></i><i></i></div></header>'+
+    '<div class="shelf-counts">'+counts.map(([value,label,count,symbol])=>'<button type="button" data-action="library-filter" data-value="'+value+'" aria-pressed="'+(libraryFilter===value)+'">'+icon(symbol,19)+'<strong>'+count+'</strong><span>'+label+'</span></button>').join('')+'</div>'+
+    '<div class="library-workspace">'+
     '<div class="tabs">'+filters.map(([value,label])=>'<button class="chip" type="button" data-action="library-filter" data-value="'+value+'" aria-pressed="'+(libraryFilter===value)+'">'+label+'</button>').join('')+'</div>'+
     '<form id="library-filter-form" class="controls"><input type="search" name="text" class="field" aria-label="Search library" placeholder="Search your library" value="'+escape(librarySearch)+'">'+
     '<select class="field" name="order" aria-label="Sort library">'+[['new','Newest first'],['old','Oldest first'],['name','Title']].map(([value,label])=>'<option value="'+value+'"'+(order===value?' selected':'')+'>'+label+'</option>').join('')+
     '</select><button class="outline">Filter</button>'+btn('new-collection','New collection','outline','plus')+'</form>'+
     (collection?'<div class="actions">'+btn('export-collection','Export collection','outline','share',collectionId)+'</div>':'')+
-    '<div class="entry-list">'+(content||empty)+'</div>';
+    '<div class="entry-list shelf-list">'+(content||empty)+'</div></div><div class="secondary-search">'+searchForm()+'</div>';
 }
 function setting(key,label,description,options) {
   const value=state.settings[key];
@@ -228,22 +236,24 @@ function setting(key,label,description,options) {
     '</select>':'<input type="checkbox" data-setting="'+key+'"'+(value?' checked':'')+'>')+'</label>';
 }
 function settings() {
-  return searchForm()+heading('Settings','Make Sukhan your own.')+'<div class="reading">'+
-    '<section class="result"><h2>Reading</h2>'+
-    setting('theme','Appearance','Choose how your reading room looks.',[['system','System'],['light','Light'],['dark','Dark']])+
+  const appearances=[['system','Match device','settings'],['light','Daylight','sun'],['dark','After dark','moon']];
+  return '<header class="settings-heading"><h1>Settings</h1><p>Set the pace and light of your reading room.</p></header><div class="preferences-layout">'+
+    '<section class="result appearance-panel"><h2>Appearance</h2><div class="appearance-options" aria-label="Reading room appearance">'+appearances.map(([id,label,symbol])=>
+      '<button class="appearance-option sample-'+id+'" data-action="set-theme" data-value="'+id+'" aria-pressed="'+(state.settings.theme===id)+'"><span class="palette-page" aria-hidden="true"><span class="ur">سخن</span></span><span>'+icon(symbol,16)+label+'</span></button>').join('')+'</div></section>'+
+    '<section class="result preference-panel"><h2>Reading</h2>'+
     setting('language','Quick meaning language','Choose the default where a translation is available.',[['english','English'],['roman','Roman Urdu']])+
     setting('depth','Explanation depth','Choose the section you open first.',[['quick','Quick Meaning'],['detailed','Detailed Meaning'],['deep','Deep Interpretation']])+
     setting('urduSize','Urdu text size','Adjust Nastaliq in entry views.',[['0.9','Compact'],['1','Standard'],['1.2','Large'],['1.4','Extra large']])+
     setting('roman','Show transliteration','Display Roman Urdu under poems.')+'</section>'+
-    '<section class="result"><h2>Privacy & data</h2>'+
+    '<section class="result preference-panel"><h2>Privacy & data</h2>'+
     setting('history','Search history','Store resolved searches on this device.')+
     setting('personal','Personal recommendations','Use themes and poets from this device to suggest reading.')+
     setting('online','Online assistance',aiAvailable?'Consent to send unmatched queries, requested follow-ups, and selected images to the AI provider.':'No AI provider is configured or the server is offline. Offline lookups are available.')+
     '<p class="muted">Your browser’s speech service may process dictation online. Sukhan discards uploaded images after processing and stores resulting text only if you choose to search.</p>'+
     '<div class="actions">'+btn('export-json','Export JSON','outline','share')+btn('export-text','Export text','outline','share')+btn('clear-history','Clear history','outline','trash')+'</div></section>'+
-    '<section class="result"><h2>Ask Sukhan</h2><p>Add Sukhan to your home screen for quick access. On iPhone, use Safari’s Share menu and choose Add to Home Screen. Create an Ask Sukhan shortcut using Ask for Input or Dictate Text, URL Encode, and Open URLs.</p>'+
+    '<section class="result preference-panel"><h2>Ask Sukhan</h2><p>Add Sukhan to your home screen for quick access. On iPhone, use Safari’s Share menu and choose Add to Home Screen. Create an Ask Sukhan shortcut using Ask for Input or Dictate Text, URL Encode, and Open URLs.</p>'+
     '<p class="muted">Append the encoded text to <code>'+escape(location.origin)+'/?q=</code>. A shortcut search opens the result and records it if history is on.</p>'+
-    '<div class="actions">'+btn('copy-link','Copy shortcut URL','outline','copy')+(installPrompt?btn('install','Install Sukhan','primary','plus'):'')+'</div></section></div>';
+    '<div class="actions">'+btn('copy-link','Copy shortcut URL','outline','copy')+(installPrompt?btn('install','Install Sukhan','primary','plus'):'')+'</div></section></div><div class="secondary-search">'+searchForm()+'</div>';
 }
 function render() {
   const navHTML=nav.map(([value,label])=>'<a class="nav-link" href="#'+value+'"'+(page===value?' aria-current="page"':'')+'>'+icon(value,17)+label+'</a>').join('');
@@ -452,6 +462,12 @@ document.addEventListener('click',async event=>{
   const {action,value}=control.dataset;
   const entry=entryFor(value);
   switch (action) {
+    case 'set-theme':
+      if (['system','light','dark'].includes(value)) {
+        state.settings.theme=value; commit(); theme(); render();
+        main.querySelector('[data-action="set-theme"][data-value="'+value+'"]')?.focus({preventScroll:true});
+      }
+      break;
     case 'theme':
       state.settings.theme=document.documentElement.dataset.theme==='dark'?'light':'dark'; commit(); theme(); if(page==='settings') render(); break;
     case 'search': runSearch(value); break;
