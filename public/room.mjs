@@ -109,7 +109,7 @@ export function createRoom({render, profile, api, announce, openSheet, closeShee
     const poet=Object.values(byId).find(item=>item.type==='poet'&&item.title===entry.poet);
     return '<article tabindex="-1" class="letter-page'+(animated&&!preview?' letter-reveal':'')+'"><header class="letter-mast"><span class="kicker">'+(preview?'Selection preview':esc(entry.category || 'From my favorites'))+'</span><span>'+esc(dateLabel(letter.day))+'</span></header>'+
       '<div class="letter-flower" aria-hidden="true"><span>✿</span></div><p class="verse ur" dir="rtl" lang="ur">'+esc(entry.urdu)+'</p>'+
-      '<p class="letter-credit">'+(entry.poet?esc(entry.poet)+(entry.source?'':' · attribution unverified'):'Poet unconfirmed')+
+      '<p class="letter-credit">'+(entry.poet?esc(entry.poet)+(entry.source?'':' · attribution unverified'):'Unknown author')+
       (supportedSource(entry.source)?' · <a class="source" href="'+esc(entry.source)+'" target="_blank" rel="noopener noreferrer">Source ↗</a>':'')+'</p>'+
       (entry.roman?'<p class="letter-roman">'+esc(entry.roman)+'</p>':'')+
       '<section><h3>What it means</h3><p>'+esc(entry.meaning)+'</p></section>'+
@@ -140,13 +140,13 @@ export function createRoom({render, profile, api, announce, openSheet, closeShee
   function anthology() {
     const shelves=['All entries','Favorites','Words That Are Ours'];
     const entries=data.anthology.filter(item=>(shelf!=='Favorites'||item.favorite)&&(shelf!=='Words That Are Ours'||item.personal)&&
-      (shelfKind==='All types'||item.kind===shelfKind)&&[item.original,item.annotation,item.group].join(' ').toLowerCase().includes(search.toLowerCase()));
+      (shelfKind==='All types'||item.kind===shelfKind)&&[item.original,item.annotation,item.group,item.editorial?.author,item.editorial?.meaning].join(' ').toLowerCase().includes(search.toLowerCase()));
     return '<section class="anthology"><header class="folio-cover"><span class="ur" aria-hidden="true">سخن</span><h1>'+esc(data.name)+'’s All‑Time Favorites</h1>'+
       '<p>Private anthology</p></header><div class="actions">'+shelves.map(name=>action('shelf',name,shelf===name?'primary':'outline',name)).join('')+
       action('seed','Import collection','text-button')+'</div><form class="folio-tools" data-room-form="shelf">'+
-      text('query','Search the anthology',{query:search})+select('kind','Literary form',['All types',...kinds],shelfKind)+'<button class="outline">Filter</button></form>'+
-      '<div class="folio-entries">'+(entries.length?entries.map(item=>'<article class="folio-entry"><p dir="auto">'+esc(item.original)+'</p><small>'+esc([item.kind,item.group,item.difficulty,item.similar?'Similar source entries':''].filter(Boolean).join(' · '))+'</small><div class="actions">'+
-      action('annotate','View source','text-button',item.id)+action('approve','Prepare a letter','outline',item.id)+'</div></article>').join(''):'<p class="muted">No entries on this shelf. Import the original JSON or change the filters.</p>')+'</div></section>';
+      text('query','Search verse, author, or meaning',{query:search})+select('kind','Literary form',['All types',...kinds],shelfKind)+'<button class="outline">Filter</button></form>'+
+      '<div class="folio-entries">'+(entries.length?entries.map(item=>'<article class="folio-entry"><p dir="auto">'+esc(item.original)+'</p><small>'+esc([item.editorial?.author || 'Unknown author',item.kind,item.group,item.difficulty,item.similar?'Similar source entries':''].filter(Boolean).join(' · '))+'</small><div class="actions">'+
+      action('annotate','Read & annotate','text-button',item.id)+action('approve','Prepare a letter','outline',item.id)+'</div></article>').join(''):'<p class="muted">No entries on this shelf. Import the original JSON or change the filters.</p>')+'</div></section>';
   }
   function garden() {
     return '<section class="garden-page"><div class="folio-cover"><span class="garden-sprig" aria-hidden="true"><i></i><b>✿</b></span><h1>Little Poetry Garden</h1><p>Words gathered from your letters.</p></div>'+
@@ -258,7 +258,12 @@ export function createRoom({render, profile, api, announce, openSheet, closeShee
           openSheet('Import the original collection','<form data-room-form="seed"><label class="room-field">Original JSON file<input type="file" name="file" accept=".json,application/json" required></label><p>Every original entry and its checklist metadata stay in your private anthology.</p><button class="primary">Import privately</button><p role="status"></p></form>'); break;
         case 'annotate': {
           const item=data.anthology.find(item=>item.id===value);
-          openSheet('Original source','<blockquote class="source-transcript" dir="auto">'+esc(item.original)+'</blockquote><form data-room-form="annotation" data-record="'+item.id+'">'+
+          const review=item.editorial;
+          const notes='<p><strong>'+esc(review?.author || 'Unknown author')+'</strong> '+
+            (supportedSource(review?.source)?'<a class="source" href="'+esc(review.source)+'" target="_blank" rel="noopener noreferrer">Attribution source ↗</a>':'')+'</p>'+
+            (review?.note?'<p>'+esc(review.note)+'</p>':'')+(review?.meaning?'<h3>Meaning</h3><p>'+esc(review.meaning)+'</p>':'')+
+            (review?.detail?'<h3>Interpretation</h3><p>'+esc(review.detail)+'</p>':'');
+          openSheet('Original source',notes+'<blockquote class="source-transcript" dir="auto">'+esc(item.original)+'</blockquote><form data-room-form="annotation" data-record="'+item.id+'">'+
             select('kind','Literary form',kinds,item.kind)+select('difficulty','Reading level',difficulties,item.difficulty)+text('group','Ghazal or collection title',item)+text('annotation','Private annotation',item,true)+
             '<label><input type="checkbox" name="favorite"'+(item.favorite?' checked':'')+'> Favorite</label><br><label><input type="checkbox" name="personal"'+(item.personal?' checked':'')+'> Words That Are Ours</label>'+
             '<details><summary>Original import metadata</summary><pre class="source-transcript">'+esc(JSON.stringify(item.raw,null,2))+'</pre></details><button class="primary">Save annotation</button></form>');
@@ -268,7 +273,9 @@ export function createRoom({render, profile, api, announce, openSheet, closeShee
           const item=data.anthology.find(item=>item.id===value);
           const result=lookup(item.original);
           const prepared=result.entry?.type==='shair'&&!result.approximate&&!item.personal?entryDraft(result.entry):{urdu:item.original};
-          editorSheet({...prepared,anthologyId:item.id,difficulty:item.difficulty});
+          const review=item.editorial;
+          editorSheet({...prepared,...(review?{poet:review.author || '',source:review.source || '',meaning:review.meaning || prepared.meaning,
+            detail:review.detail || prepared.detail}:{}),anthologyId:item.id,difficulty:item.difficulty});
           break;
         }
         case 'word': {

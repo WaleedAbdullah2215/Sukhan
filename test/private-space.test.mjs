@@ -81,8 +81,7 @@ test('private letters are isolated by role, delivered as snapshots, and survive 
   assert.equal((await (await request('workspace',undefined,reader)).json()).letters.length,1);
   assert.equal((await fetch(base+'/private.json')).status,404);
   base=await launch();
-  assert.equal((await request('workspace',undefined,editor)).status,401);
-  editor=await signIn(editorKey);
+  assert.equal((await request('workspace',undefined,editor)).status,200);
   const restored=await (await request('workspace',undefined,editor)).json();
   assert.equal(restored.letters[0].entry.note,original.note);
   assert.equal(restored.letters[0].replies[0].text,'A private reply');

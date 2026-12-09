@@ -51,6 +51,40 @@ struct PoetryWidgetView: View {
                     Text("\(entry.urdu) · \(entry.meaning)").font(.caption2).lineLimit(1)
                 }
             }
+        case .systemMedium:
+            HStack(spacing: 16) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Through My Eyes")
+                        .font(.system(.headline, design: .serif))
+                    Spacer(minLength: 2)
+                    Text(entry.urdu)
+                        .font(.system(size: 34, weight: .medium, design: .serif))
+                        .lineLimit(1).minimumScaleFactor(0.6)
+                    Text(entry.meaning).font(.system(.caption, design: .serif))
+                    Spacer(minLength: 0)
+                    Label("Open your reading room", systemImage: "arrow.up.right")
+                        .font(.caption2.weight(.semibold))
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                ZStack {
+                    RoundedRectangle(cornerRadius: 7)
+                        .fill(scheme == .dark ? Color(red: 0.42, green: 0.24, blue: 0.36) : rose)
+                        .frame(width: 98, height: 73)
+                        .rotationEffect(.degrees(-12))
+                    RoundedRectangle(cornerRadius: 7)
+                        .fill(scheme == .dark ? Color(red: 0.52, green: 0.30, blue: 0.43) : Color(red: 0.92, green: 0.73, blue: 0.80))
+                        .frame(width: 92, height: 63)
+                        .rotationEffect(.degrees(10))
+                    Image(systemName: "envelope")
+                        .font(.system(size: 40, weight: .light))
+                        .rotationEffect(.degrees(10))
+                        .widgetAccentable()
+                    Image(systemName: "sparkle").offset(x: 44, y: -40).widgetAccentable()
+                }
+                .frame(width: 106)
+                .accessibilityHidden(true)
+            }
+            .foregroundStyle(scheme == .dark ? rose : plum)
         default:
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
@@ -97,6 +131,6 @@ struct SukhanWidget: Widget {
         }
         .configurationDisplayName("Sukhan")
         .description("A daily Urdu word and a quick way into your reading room.")
-        .supportedFamilies([.systemSmall, .accessoryCircular, .accessoryRectangular])
+        .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular])
     }
 }

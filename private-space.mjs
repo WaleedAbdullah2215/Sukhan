@@ -1,3 +1,4 @@
+import { deviceSessions, sessionAge } from './device-sessions.mjs';
 import { postgresStore } from './postgres-store.mjs';
 import { mergeAnthology, similarSources, literaryKinds, letterCategories } from './anthology.mjs';
 import { normalize } from './public/search.mjs';
@@ -8,7 +9,6 @@ import { dirname, resolve } from 'node:path';
 const empty = () => ({ queue: [], letters: {}, rules: { mode: 'ordered', repeat: false, theme: '' } });
 const modes = ['ordered', 'random', 'priority', 'theme', 'learning'];
 const fields = { urdu: 1400, roman: 1400, poet: 120, meaning: 1800, romanMeaning: 1800, detail: 2600, lines: 2400, work: 600, vocabulary: 1500, theme: 60, source: 600, note: 1800, date: 10 };
-const sessionAge = 7 * 86400;
 const digest = value => createHash('sha256').update(value).digest();
 const clean = (value, limit) => typeof value === 'string' ? value.trim().slice(0, limit) : '';
 const profiles = ['editor', 'reader'];
@@ -76,7 +76,7 @@ export function createPrivateSpace(config, { json, body, rate, RequestError }) {
     if (error.code !== 'ENOENT') throw error;
     state = empty();
   }
-  const sessions = new Map();
+  const sessions=deviceSessions({database,file:file+'.sessions'});
   const cookieName = 'sukhan_private';
   async function save(next) {
     if (database) {
@@ -152,10 +152,13 @@ export function createPrivateSpace(config, { json, body, rate, RequestError }) {
   async function handle(req, res, pathname) {
     if (req.headers['sec-fetch-site'] === 'cross-site') throw new RequestError(403, 'Open the private room in Sukhan.');
     const action = pathname.slice('/api/private/'.length);
-    const now = Date.now();
-    for (const [key, session] of sessions) if (session.expiry <= now) sessions.delete(key);
-    const token = req.headers.cookie?.match(/(?:^|;\s*)sukhan_private=([a-f0-9]{64})(?:;|$)/)?.[1];
-    const role = sessions.get(token)?.role;
+    const now=Date.now();
+    const token=req.headers.cookie?.match(/(?:^|;\s*)sukhan_private=([a-f0-9]{64})(?:;|$)/)?.[1];
+    const session=action==='signin'?null:await sessions.find(token);
+    const role=session&&profiles.includes(session.role)&&session.fingerprint===credentials[session.role].key.toString('hex')?session.role:null;
+    if (role&&action!=='signout'&&session.expiry-now<300 * 86400 * 1000) {
+      if (await sessions.renew(token,now+sessionAge*1000)) setCookie(res,token,sessionAge);
+    }
     if (action === 'workspace' && req.method === 'GET') {
       if (!role) throw new RequestError(401, 'Enter your access key to open the private room.');
       return serialize(async()=>{
@@ -174,15 +177,14 @@ export function createPrivateSpace(config, { json, body, rate, RequestError }) {
       const key = digest(clean(input.key, 256));
       const match = profiles.filter(item => timingSafeEqual(key, credentials[item].key));
       if (!match.length) throw new RequestError(401, 'That access key didn’t match.');
-      if (token) sessions.delete(token);
-      if (sessions.size >= 128) sessions.delete(sessions.keys().next().value);
+      if (token) await sessions.remove(token);
       const nextToken = randomBytes(32).toString('hex');
-      sessions.set(nextToken, { role: match[0], expiry: now + sessionAge * 1000 });
+      await sessions.add(nextToken, { role: match[0], fingerprint:credentials[match[0]].key.toString('hex'), expiry: now + sessionAge * 1000 });
       setCookie(res, nextToken, sessionAge);
       return json(res, 200, { signedIn: true });
     }
     if (action === 'signout') {
-      sessions.delete(token);
+      await sessions.remove(token);
       setCookie(res, '', 0);
       return json(res, 200, { signedIn: false });
     }
