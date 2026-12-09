@@ -9,6 +9,7 @@ const paths = {
   search:'<circle cx="10.8" cy="10.8" r="6.4"/><path d="m16 16 4.5 4.5"/>',
   mic:'<rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11.5a7 7 0 0 0 14 0M12 19v3m-3 0h6"/>',
   image:'<rect x="3.5" y="4" width="17" height="16" rx="2"/><circle cx="9" cy="9" r="1.3"/><path d="m4 17 4-3.7 3 2.2 3.5-5L20 17"/>',
+  camera:'<path d="M4 7h3l1.5-2h7L17 7h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.3"/>',
   arrow:'<path d="M4 12h15m-6-6 6 6-6 6"/>',
   diagonal:'<path d="M6 18 18 6M8 6h10v10"/>',
   chevron:'<path d="m9 18 6-6-6-6"/>',

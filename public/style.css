@@ -52,6 +52,7 @@ h3{font-size:30px;letter-spacing:-.023em}
 .text-button{background:transparent;border:1px solid transparent;color:var(--accent);padding-inline:0}
 .text-button:hover{text-decoration:underline}
 .examples{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:7px;margin-top:14px;color:var(--muted);font-size:11px}
+.examples .ai-trigger{display:inline-flex;align-items:center;gap:5px;min-height:36px;background:var(--accent-tint);color:var(--accent);font-weight:700}
 .chip{min-height:29px;border:1px solid var(--line);background:transparent;border-radius:25px;padding:4px 11px;font-size:12px;color:var(--muted)}
 .chip[aria-pressed=true],.selected{background:var(--accent-tint);color:var(--accent);border-color:var(--accent)}
 .section-head{display:flex;align-items:end;justify-content:space-between;gap:10px;margin-bottom:15px}
@@ -127,11 +128,35 @@ textarea.field{width:100%;resize:vertical}
 .footer-brand{font:600 22px var(--serif);color:var(--accent)}
 .footer-brand .ur{font-size:17px;margin-left:4px}
 dialog{border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:25px;border-radius:12px;width:min(560px,calc(100% - 24px));max-height:85dvh;box-shadow:0 22px 90px #0004;overflow:auto}
-dialog[open]{animation:appear .22s ease-out}
-@keyframes appear{from{opacity:0;translate:0 12px}}
+dialog[open]{animation:appear var(--motion-sheet) var(--ease-reveal) both}
+@keyframes appear{from{opacity:.3;transform:translateY(16px)}}
 dialog::backdrop{background:#21141188}
 .sheet-head{display:flex;align-items:center;justify-content:space-between;gap:9px;margin-bottom:14px}
 .sheet-head h2{font-size:32px}
+.sheet-head h2:focus{outline:none}
+.assistant-form{display:grid;gap:12px}
+.assistant-form>.primary{justify-self:start}
+.assistant-form textarea{font-size:16px}
+.assistant-form textarea::placeholder{color:var(--muted);opacity:1}
+.assistant-form>.request-status{min-height:1.55em;margin:0}
+.assistant-form>.request-status:empty{display:block;visibility:hidden}
+.assistant-privacy{font-size:.88rem;border-inline-start:2px solid var(--line);margin:0;padding-inline-start:12px}
+.media-pickers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.media-picker{position:relative;display:grid;justify-items:center;align-content:center;text-align:center;gap:5px;min-height:74px;padding:10px 6px;border:1px solid var(--line);border-radius:6px;background:var(--accent-tint);font-size:.88rem;font-weight:650;cursor:pointer}
+.media-picker svg{color:var(--accent)}
+.media-picker:is(:focus-within,:hover){border-color:var(--accent)}
+.media-picker:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.media-picker input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.photo-selection:not([hidden]){display:flex;align-items:center;gap:10px;min-width:0;border-bottom:1px solid var(--line);padding-bottom:9px}
+.photo-selection img{flex:none;object-fit:cover;border-radius:4px}
+.photo-selection p{margin:0;overflow-wrap:anywhere;font-size:.88rem;color:var(--muted)}
+.assistant-answer{border-top:1px solid var(--line);padding-top:15px;margin-bottom:20px}
+.assistant-answer p:last-child{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65}
+.request-status:empty{display:none}
+.request-status[data-pending],#followup-answer[data-pending]{display:flex;align-items:center;gap:10px;color:var(--muted)}
+.request-status[data-pending]::before,#followup-answer[data-pending]::before{content:'';flex:none;width:12px;height:12px;border:1.5px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:request-spin 900ms linear infinite}
+.recording-status[data-pending]::before{border:0;background:var(--accent);animation:pulse 1.2s ease-in-out infinite alternate}
+@keyframes request-spin{to{transform:rotate(1turn)}}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--paper);max-width:calc(100% - 32px);padding:10px 15px;border-radius:7px;box-shadow:var(--shadow);z-index:10}
 .toast:empty{display:none}
 .preview{display:block;width:auto;max-width:100%;max-height:240px;margin:12px auto;border-radius:4px}
@@ -254,7 +279,7 @@ dialog::backdrop{background:#21141188}
   --line:#dcccbe; --accent:#83384c; --accent-tint:#f2e2e4; --gold:#87643e;
   --action:#79374b; --action-ink:#fff7f1; --plate:#ead0cb;
   --ease-reveal:cubic-bezier(.20,.71,.27,1); --ease-press:cubic-bezier(.2,.7,.3,1);
-  --motion-tap:120ms; --motion-page:290ms; --motion-letter:490ms; --motion-stagger:55ms;
+  --motion-tap:165ms; --motion-page:540ms; --motion-sheet:420ms; --motion-letter:770ms; --motion-stagger:90ms;
 }
 :root[data-theme=dark] {
   --paper:#1d1721; --surface:#2b202e; --ink:#f8e7e4; --muted:#cfb6be;
@@ -317,8 +342,8 @@ button,.nav-link {touch-action:manipulation}
 .paper-bloom {position:absolute;color:#fff1e3;text-shadow:0 1px 2px #753e64;opacity:0;pointer-events:none}
 .bloom-one {top:29%;left:17%;font-size:1.5rem}
 .bloom-two {top:21%;right:18%;font-size:1rem}
-.opening .envelope-flap {animation:lift-flap 260ms var(--ease-reveal) forwards}
-.opening .wax-seal {animation:release-seal 220ms var(--ease-reveal) forwards}
+.opening .envelope-flap {animation:lift-flap 390ms var(--ease-reveal) forwards}
+.opening .wax-seal {animation:release-seal 290ms var(--ease-reveal) forwards}
 .opening .stationery-paper {z-index:2;animation:lift-letter var(--motion-letter) var(--ease-reveal) both}
 .opening .paper-bloom {animation:paper-bloom var(--motion-letter) var(--ease-reveal) both}
 @keyframes lift-flap {to{transform:rotateX(160deg);z-index:1}}
@@ -333,9 +358,9 @@ button,.nav-link {touch-action:manipulation}
 .letter-page {max-width:700px;border-radius:4px;border-inline-start:5px solid var(--accent-tint);background:var(--surface) url('/assets/paper-grain.svg');animation:none}
 .letter-page section,.letter-page aside {animation:none}
 .letter-page.letter-reveal {animation:unfold var(--motion-page) var(--ease-reveal) both}
-.letter-reveal .letter-flower span {display:inline-block;animation:flower-open 280ms var(--ease-reveal) both}
-.letter-reveal .verse {animation:ink-in 240ms var(--ease-reveal) both}
-.letter-reveal .letter-roman {animation:ink-in 240ms var(--ease-reveal) var(--motion-stagger) both}
+.letter-reveal .letter-flower span {display:inline-block;animation:flower-open 450ms var(--ease-reveal) both}
+.letter-reveal .verse {animation:ink-in 380ms var(--ease-reveal) both}
+.letter-reveal .letter-roman {animation:ink-in 380ms var(--ease-reveal) var(--motion-stagger) both}
 @keyframes unfold {from{opacity:.2;transform:translateY(9px) rotate(-.5deg)}}
 @keyframes flower-open {from{opacity:.4;transform:scale(.9) rotate(-16deg)}}
 @keyframes ink-in {from{opacity:.25}}

@@ -1,4 +1,4 @@
-const cacheName='sukhan-shell-v9';
+const cacheName='sukhan-shell-v10';
 const shell=['/','/index.html','/style.css','/app.mjs','/room.mjs','/card.mjs','/icons.mjs','/catalog.mjs','/search.mjs','/storage.mjs','/app.webmanifest','/assets/nastaliq.ttf','/assets/cormorant.ttf','/assets/rose.webp','/assets/letter-stationery.webp','/assets/botanical-plate.webp','/assets/paper-grain.svg','/assets/ghalib.webp','/assets/icon-192.png','/assets/icon-512.png'];
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(cacheName).then(cache=>cache.addAll(shell)));

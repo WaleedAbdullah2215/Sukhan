@@ -235,10 +235,10 @@ export function createRoom({render, profile, api, announce, openSheet, closeShee
           const card=button.closest('.stationery');
           const route=location.hash;
           const mode=matchMedia('(prefers-reduced-motion: reduce)');
-          if (card && !mode.matches && event.detail!==0) {
+          if (card && !mode.matches) {
             card.classList.add('opening');
             await Promise.race([card.querySelector('.stationery-paper').getAnimations()[0]?.finished.catch(()=>{}) || Promise.resolve(),
-              new Promise(resolve=>setTimeout(resolve,560))]);
+              new Promise(resolve=>setTimeout(resolve,1100))]);
             if (route!==location.hash || !button.isConnected) break;
           }
           selected=value; shelf=''; animated=Boolean(card)&&!mode.matches;
@@ -414,5 +414,6 @@ export function createRoom({render, profile, api, announce, openSheet, closeShee
       else announce(error.message);
     } finally { if (submit) submit.disabled=false; }
   });
-  return { view, personalHome, refresh, get active() { return Boolean(data); } };
+  return { view, personalHome, refresh, get active() { return Boolean(data); },
+    get scene() { return [data?.role || (loading?'loading':'signin'),shelf,selected]; } };
 }
