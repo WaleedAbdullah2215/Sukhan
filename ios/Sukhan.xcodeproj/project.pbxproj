@@ -1,0 +1,418 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		113C30BD7BBABCCC1E94034F /* SukhanWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = A40B0A232AC2A65F38CB2188 /* SukhanWidget.swift */; };
+		8D38577E617C412ACA20D181 /* SukhanApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C393F27E72F6BDB262514C8 /* SukhanApp.swift */; };
+		D95D2383A4B4C0BE3E367E70 /* SukhanWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 7BD7F21C3AA8514FCEA72714 /* SukhanWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		E9B1B7348CB1538FC885D2BF /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C32BE9E82161D17E24BC2EBF /* Assets.xcassets */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		36FFD9B800014FCD52E415DE /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = FE5E462341F02CEFE70E2F1C /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 7DD076353A2964251598227D;
+			remoteInfo = SukhanWidget;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		AEA217F858EA5DD3BBACBA08 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				D95D2383A4B4C0BE3E367E70 /* SukhanWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		0B9E9EB4DF819D37FCECBA0D /* Sukhan.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Sukhan.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		28124B3722CD4732928FE3AC /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		3588E5C27BE8ABF17C75C450 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		7BD7F21C3AA8514FCEA72714 /* SukhanWidget.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = SukhanWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		7C393F27E72F6BDB262514C8 /* SukhanApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SukhanApp.swift; sourceTree = "<group>"; };
+		A40B0A232AC2A65F38CB2188 /* SukhanWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SukhanWidget.swift; sourceTree = "<group>"; };
+		C32BE9E82161D17E24BC2EBF /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		2F97231BFEA9D4F4C8EF00B3 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				0B9E9EB4DF819D37FCECBA0D /* Sukhan.app */,
+				7BD7F21C3AA8514FCEA72714 /* SukhanWidget.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		7B6227A1194142D2560BC6C2 /* Widget */ = {
+			isa = PBXGroup;
+			children = (
+				28124B3722CD4732928FE3AC /* Info.plist */,
+				A40B0A232AC2A65F38CB2188 /* SukhanWidget.swift */,
+			);
+			path = Widget;
+			sourceTree = "<group>";
+		};
+		B9DBFDA580D9AF6E43294AC7 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				C32BE9E82161D17E24BC2EBF /* Assets.xcassets */,
+				3588E5C27BE8ABF17C75C450 /* Info.plist */,
+				7C393F27E72F6BDB262514C8 /* SukhanApp.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		D1E78DAE70F0ECFF8C48AF2C = {
+			isa = PBXGroup;
+			children = (
+				B9DBFDA580D9AF6E43294AC7 /* App */,
+				7B6227A1194142D2560BC6C2 /* Widget */,
+				2F97231BFEA9D4F4C8EF00B3 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		7DD076353A2964251598227D /* SukhanWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 261698DAB15A50F692F3DFD9 /* Build configuration list for PBXNativeTarget "SukhanWidget" */;
+			buildPhases = (
+				5DBFE5F2CAE19DFE16D35588 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = SukhanWidget;
+			packageProductDependencies = (
+			);
+			productName = SukhanWidget;
+			productReference = 7BD7F21C3AA8514FCEA72714 /* SukhanWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		7F4596986A21FB0E3DADE7A7 /* Sukhan */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F72092F069BD222213865845 /* Build configuration list for PBXNativeTarget "Sukhan" */;
+			buildPhases = (
+				DB1C6FDFE2B6BFF82C7FC848 /* Sources */,
+				932774D0021BDFDCB2AA7876 /* Resources */,
+				AEA217F858EA5DD3BBACBA08 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				B85065598682952A6B2B1950 /* PBXTargetDependency */,
+			);
+			name = Sukhan;
+			packageProductDependencies = (
+			);
+			productName = Sukhan;
+			productReference = 0B9E9EB4DF819D37FCECBA0D /* Sukhan.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		FE5E462341F02CEFE70E2F1C /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+				};
+			};
+			buildConfigurationList = E8820D268326F57A56A1E8FB /* Build configuration list for PBXProject "Sukhan" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = D1E78DAE70F0ECFF8C48AF2C;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 2F97231BFEA9D4F4C8EF00B3 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				7F4596986A21FB0E3DADE7A7 /* Sukhan */,
+				7DD076353A2964251598227D /* SukhanWidget */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		932774D0021BDFDCB2AA7876 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E9B1B7348CB1538FC885D2BF /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		5DBFE5F2CAE19DFE16D35588 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				113C30BD7BBABCCC1E94034F /* SukhanWidget.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		DB1C6FDFE2B6BFF82C7FC848 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8D38577E617C412ACA20D181 /* SukhanApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		B85065598682952A6B2B1950 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 7DD076353A2964251598227D /* SukhanWidget */;
+			targetProxy = 36FFD9B800014FCD52E415DE /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		01FB74983FB13DDFD43C763C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = poetry.sukhan.ios;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		4D046096FCCECEE8FC7A3247 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				INFOPLIST_FILE = Widget/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = poetry.sukhan.ios.widget;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		53FB79C844DAF4A73BEF1C67 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		6774CB444C8995943294C9C4 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				INFOPLIST_FILE = Widget/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = poetry.sukhan.ios.widget;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		C4AFFCA5EE9FBB27DFB21766 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = poetry.sukhan.ios;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		D8803D0CE25E219D909E9715 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		261698DAB15A50F692F3DFD9 /* Build configuration list for PBXNativeTarget "SukhanWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4D046096FCCECEE8FC7A3247 /* Debug */,
+				6774CB444C8995943294C9C4 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		E8820D268326F57A56A1E8FB /* Build configuration list for PBXProject "Sukhan" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D8803D0CE25E219D909E9715 /* Debug */,
+				53FB79C844DAF4A73BEF1C67 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		F72092F069BD222213865845 /* Build configuration list for PBXNativeTarget "Sukhan" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C4AFFCA5EE9FBB27DFB21766 /* Debug */,
+				01FB74983FB13DDFD43C763C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = FE5E462341F02CEFE70E2F1C /* Project object */;
+}

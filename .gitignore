@@ -2,3 +2,6 @@
 node_modules/
 .DS_Store
 coverage/
+
+.sukhan-private/
+*.xcuserdata/

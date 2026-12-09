@@ -1,0 +1,124 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { once } from 'node:events';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createServer } from '../server.mjs';
+import { nextSelection } from '../private-space.mjs';
+import { csvRows } from '../public/room.mjs';
+
+test('delivery respects date, priority, theme, and prevents accidental repetition',()=>{
+  const day='2026-12-09';
+  const a={id:'a',theme:'time',date:''};
+  const b={id:'b',theme:'life',date:'',priority:true};
+  const c={id:'c',theme:'time',date:day};
+  const state={queue:[a,b,c],letters:{},rules:{mode:'priority',repeat:false,theme:''}};
+  assert.equal(nextSelection(state,day),c);
+  assert.equal(nextSelection(state,'2026-12-10'),b);
+  state.letters['2026-12-10']={entry:b};
+  assert.equal(nextSelection(state,'2026-12-11'),a);
+  state.rules={mode:'theme',repeat:false,theme:'life'};
+  assert.equal(nextSelection(state,'2026-12-11'),null);
+  state.rules.repeat=true;
+  assert.equal(nextSelection(state,'2026-12-11'),b);
+  state.rules={mode:'random',repeat:false,theme:''};
+  assert.equal(nextSelection(state,'2026-12-11'),a);
+});
+
+test('CSV import preserves quoted couplets, commas, and escaped quotation marks',()=>{
+  assert.deepEqual(csvRows('urdu,meaning\r\n"مصرع اول\nمصرع دوم","One, ""two"""'),[
+    ['urdu','meaning'],['مصرع اول\nمصرع دوم','One, "two"']
+  ]);
+  assert.throws(()=>csvRows('urdu\n"مصرع'),/Close the quoted/);
+});
+
+test('private letters are isolated by role, delivered as snapshots, and survive restart',async t=>{
+  const directory=await mkdtemp(join(tmpdir(),'sukhan-private-test-'));
+  t.after(()=>rm(directory,{recursive:true,force:true}));
+  const editorKey='e'.repeat(32), readerKey='r'.repeat(32);
+  const config={SUKHAN_EDITOR_KEY:editorKey,SUKHAN_READER_KEY:readerKey,SUKHAN_PRIVATE_FILE:join(directory,'private.json')};
+  async function launch() {
+    const server=createServer(config);
+    server.listen(0,'127.0.0.1');
+    await once(server,'listening');
+    t.after(()=>server.close());
+    return 'http://127.0.0.1:'+server.address().port;
+  }
+  let base=await launch();
+  const request=(segment,data,cookie)=>fetch(base+'/api/private/'+segment,{
+    ...(data!==undefined?{method:'POST',body:JSON.stringify(data)}:{}),
+    headers:{...(data!==undefined?{'content-type':'application/json'}:{}),...(cookie?{cookie}:{})}
+  });
+  async function signIn(key) {
+    const reply=await request('signin',{key});
+    assert.equal(reply.status,200);
+    const header=reply.headers.get('set-cookie');
+    assert.match(header,/HttpOnly; SameSite=Strict.*Secure/);
+    return header.split(';')[0];
+  }
+  assert.equal((await request('workspace')).status,401);
+  assert.equal((await request('signin',{key:'bad'})).status,401);
+  let editor=await signIn(editorKey);
+  const reader=await signIn(readerKey);
+  const original={urdu:'ایک شعر',meaning:'An example verse',note:'An original private note'};
+  assert.equal((await request('entry',original,reader)).status,403);
+  assert.equal((await request('entry',original)).status,401);
+  const queued=await (await request('entry',original,editor)).json();
+  assert.equal(queued.queue.length,1);
+  assert.equal(queued.letters.length,0);
+  assert.equal((await request('entry',original,editor)).status,409);
+  const delivered=await request('workspace',undefined,reader);
+  assert.equal(delivered.headers.get('cache-control'),'no-store');
+  const room=await delivered.json();
+  assert.equal(room.queue,undefined);
+  assert.equal(room.letters[0].entry.note,original.note);
+  const day=room.day;
+  await request('reaction',{day,reaction:true},reader);
+  await request('keep',{day,kept:true},reader);
+  await request('reply',{day,text:'A private reply'},reader);
+  await request('entry',{...original,id:queued.queue[0].id,note:'Edited draft'},editor);
+  assert.equal((await (await request('workspace',undefined,reader)).json()).letters.length,1);
+  assert.equal((await fetch(base+'/private.json')).status,404);
+  base=await launch();
+  assert.equal((await request('workspace',undefined,editor)).status,401);
+  editor=await signIn(editorKey);
+  const restored=await (await request('workspace',undefined,editor)).json();
+  assert.equal(restored.letters[0].entry.note,original.note);
+  assert.equal(restored.letters[0].replies[0].text,'A private reply');
+  assert.equal(restored.letters[0].reaction,true);
+  assert.equal(restored.letters[0].kept,true);
+  await request('signout',{},editor);
+  assert.equal((await request('workspace',undefined,editor)).status,401);
+});
+
+test('anthology import preserves verbatim text and checklist state and is idempotent', async()=>{
+  const {mergeAnthology,similarSources}=await import('../anthology.mjs');
+  const source={text:'  پہلے مصرعے\nدوسرے مصرعے  ',checked:false,type:'Shair'};
+  const variant={text:'پہلے مصرعے دوسرے مصرعے',checked:true};
+  const seed=[source,variant];
+  const original=mergeAnthology({},seed);
+  const repeated=mergeAnthology(original,seed);
+  assert.deepEqual(repeated,original);
+  const [first,second]=similarSources(repeated);
+  assert.equal(first.original,source.text);
+  assert.equal(first.raw.checked,false);
+  assert.equal(second.raw.checked,true);
+  assert.equal(first.similar,1);
+  assert.throws(()=>mergeAnthology(original,[{checked:true}]),/original text/);
+});
+
+test('the book waits for unique approvals and ends after page 100',()=>{
+  const day='2026-12-10';
+  const a={id:'a',urdu:'Verse A',anthologyId:'a',forBook:true};
+  const b={id:'b',urdu:'Verse B',anthologyId:'b',forBook:true};
+  const general={id:'c',urdu:'Verse C'};
+  const state={queue:[general,a,b],letters:{},rules:{mode:'ordered',repeat:true}};
+  assert.equal(nextSelection(state,day),a);
+  state.letters['2026-12-09']={page:1,entry:a};
+  assert.equal(nextSelection(state,day),b);
+  state.queue=[general,{...a,id:'another'}, {...b,id:'copy',urdu:'Verse A'}];
+  assert.equal(nextSelection(state,day),null);
+  state.letters=Object.fromEntries(Array.from({length:100},(_,index)=>['past-'+index,{page:index+1,entry:a}]));
+  assert.equal(nextSelection(state,day),general);
+});

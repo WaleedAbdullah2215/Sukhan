@@ -1,4 +1,5 @@
 const paths = {
+  'our-sukhan':'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/>',
   home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
   discover:'<circle cx="12" cy="12" r="9"/><path d="m15.8 8.2-2 5.6-5.6 2 2-5.6z"/>',
   library:'<path d="M4 5v14M8 5v14m4-14v14m3-13 4-1 4 13-4 1z"/>',

@@ -1,15 +1,16 @@
 import { normalize } from './search.mjs';
 
 export const defaults = {theme:'system',language:'english',depth:'quick',urduSize:'1',roman:true,history:true,personal:false,online:false};
-const key='sukhan-v1';
-export function load(storage) {
+export const storageKey = role => role ? 'sukhan-v1-'+role : 'sukhan-v1';
+export function load(storage,role) {
+  const profileDefaults={...defaults,depth:role==='editor'?'deep':'quick'};
   try {
-    const value=JSON.parse(storage.getItem(key) || '{}');
-    return {...value, settings:{...defaults,...value.settings}, history:value.history || {}, saved:value.saved || {}, collections:value.collections || {}};
-  } catch { return {settings:{...defaults},history:{},saved:{},collections:{}}; }
+    const value=JSON.parse(storage.getItem(storageKey(role)) || '{}');
+    return {...value, settings:{...profileDefaults,...value.settings}, history:value.history || {}, saved:value.saved || {}, collections:value.collections || {}};
+  } catch { return {settings:profileDefaults,history:{},saved:{},collections:{}}; }
 }
-export function persist(storage,state) {
-  storage.setItem(key,JSON.stringify(state));
+export function persist(storage,state,role) {
+  storage.setItem(storageKey(role),JSON.stringify(state));
 }
 export function record(state,query,entry,date=new Date()) {
   if (!state.settings.history) return;

@@ -1,12 +1,14 @@
 import { words, poems, poets, references, topics, catalog, byId } from './catalog.mjs';
 import { lookup, normalize, findTopic } from './search.mjs';
 import { icon } from './icons.mjs';
-import { load, persist, record, saveEntry, removeSaved } from './storage.mjs';
+import { load, persist, storageKey, record, saveEntry, removeSaved } from './storage.mjs';
 import { openCard } from './card.mjs';
+import { createRoom } from './room.mjs';
 
 const main=document.querySelector('#content');
 const dialog=document.querySelector('#sheet');
 const toast=document.querySelector('#toast');
+let role;
 let state=load(localStorage);
 let page='home', active=null, pending=false, noMatch=null, approximate=false, depth=state.settings.depth;
 let queryText='', topic='', libraryFilter='recent', collectionId='', librarySearch='', order='new';
@@ -18,7 +20,7 @@ const dailyPoem=poems[day%poems.length];
 const dailyWords=words.filter(entry=>!entry.title.includes('-e-'));
 const dailyWord=dailyWords[day%dailyWords.length];
 const dailyPoet=poets[day%poets.length];
-const nav=[['home','Home'],['discover','Discover'],['library','Library'],['settings','Settings']];
+const nav=[['home','Home'],['discover','Discover'],['our-sukhan','Our Sukhan'],['library','Library'],['settings','Settings']];
 const labels={word:'Word',shair:'Shair',ghazal:'Ghazal',poet:'Poet',question:'Literary question'};
 const escape=value=>String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const ur=(value,cls='')=>'<span dir="rtl" lang="ur" class="ur '+cls+'">'+escape(value)+'</span>';
@@ -31,20 +33,37 @@ const source=(url,label)=>url?.startsWith('https://')?'<a class="source" href="'
 const hint=(title,message)=>'<div class="empty"><strong>'+escape(title)+'</strong><p>'+escape(message)+'</p></div>';
 const heading=(title,message='')=>'<div class="page-head"><h1>'+escape(title)+'</h1>'+(message?'<p>'+escape(message)+'</p>':'')+'</div>';
 
+const room=createRoom({
+  render:()=>{ if (page==='our-sukhan' || page==='home' && document.activeElement?.id!=='query') render(); },
+  profile: nextRole=>{
+    if (role===nextRole) return;
+    role=nextRole;
+    clearTimeout(toastTimer);
+    toast.textContent='';
+    state=load(localStorage,role);
+    if (role) document.documentElement.dataset.profile=role;
+    else delete document.documentElement.dataset.profile;
+    if(active && !Object.hasOwn(byId,active.id)) active=null;
+    theme();
+  },
+  api, announce, openSheet:showSheet, closeSheet, imageData, navigateToHome:navigate,
+  catalogCandidates:()=>[...new Map([...Object.values(state.saved),...recentRows().map(([,entry])=>entry)].map(row=>row.entry)
+    .concat(poems).filter(entry=>entry.type==='shair').map(entry=>[entry.id,entry])).values()]
+});
 function announce(message) {
   clearTimeout(toastTimer);
   toast.textContent=message;
   toastTimer=setTimeout(()=>toast.textContent='',3300);
 }
 function commit() {
-  try { persist(localStorage,state); return true; }
+  try { persist(localStorage,state,role); return true; }
   catch { announce('Device storage is unavailable. Export your library before closing.'); return false; }
 }
 function theme() {
   const dark=state.settings.theme==='dark' || state.settings.theme==='system' && matchMedia('(prefers-color-scheme: dark)').matches;
   document.documentElement.dataset.theme=dark?'dark':'light';
   document.documentElement.style.setProperty('--urdu-scale',state.settings.urduSize);
-  document.querySelector('meta[name="theme-color"]').content=dark?'#111210':'#f7f3e9';
+  document.querySelector('meta[name="theme-color"]').content=dark?(role==='reader'?'#211725':'#1d1721'):(role==='reader'?'#fbf1ed':'#f8f0e7');
   document.querySelector('.appearance').innerHTML=icon(dark?'sun':'moon',19);
 }
 function navigate(name) {
@@ -54,13 +73,14 @@ function navigate(name) {
 function startPage(name) {
   page=nav.some(([id])=>id===name)?name:'home';
   if (page!=='discover') topic='';
+  if (page==='our-sukhan') room.refresh();
   ++requestId;
   render();
   window.scrollTo(0,0);
 }
 function searchForm(examples=false) {
   return '<div class="search-wrap"><form class="search-form" id="search-form" role="search">'+icon('search',21)+
-    '<input id="query" name="query" type="search" dir="auto" autocomplete="off" maxlength="500" required aria-label="Search a word, a shair, or a feeling" placeholder="Search a word or shair…" value="'+escape(page==='results'?queryText:'')+'">'+
+    '<input id="query" name="query" type="search" dir="auto" autocomplete="off" maxlength="500" required aria-label="Search a word, a shair, or a feeling" placeholder="Search poetry…" value="'+escape(page==='results'?queryText:'')+'">'+
     mini('voice','Dictate in Urdu','mic')+mini('image','Search a photo','image')+
     '<button type="submit" class="primary" aria-label="Search"><span>Search</span>'+icon('arrow',16)+'</button></form>'+
     (examples?'<div class="examples"><span>Try</span>'+[['Hijr','Hijr'],['Gawara','Gawara'],['Dil-e-nadaan…','Dil e nadan tujhe hua kya hai']].map(([title,query])=>btn('search',title,'chip','',query)).join('')+btn('paste','Paste','chip','copy')+'</div>':'')+'</div>';
@@ -95,9 +115,9 @@ function home() {
   const recents=recentRows().slice(0,3).map(([,row])=>entryRow(row.entry,row.query)).join('');
   const saved=Object.values(state.saved).filter(row=>row.entry.type==='shair').slice(-3).reverse().map(row=>entryRow(row.entry)).join('');
   const recommended=picks();
-  return '<section class="hero"><div class="hero-mark">'+icon('spark',17)+'</div><h1>Every word, <em>a world within.</em></h1>'+
-    '<p>Find the meaning of a word, a half-remembered verse, or a poet you love.</p>'+searchForm(true)+'</section>'+
-    '<section class="section">'+listTitle('The Daily Page','<a class="text-button" href="#discover">Explore Discover '+icon('arrow',16)+'</a>')+
+  return (room.active?room.personalHome()+'<div class="personal-search">'+searchForm(true)+'</div>':'<section class="hero"><span class="hero-calligraphy ur" aria-hidden="true">سخن</span><div class="hero-mark">'+icon('spark',17)+'</div><h1>Every word, <em>a world within.</em></h1>'+
+    '<p>Find the meaning of a word, a half-remembered verse, or a poet you love.</p>'+searchForm(true)+'</section>')+
+    '<section class="section">'+listTitle('The Daily Page','<a class="text-button" href="#discover">Discover '+icon('arrow',16)+'</a>')+
     '<div class="feature-grid">'+poetryCard(dailyPoem)+wordCard(dailyWord)+'</div></section>'+
     '<section class="section">'+listTitle('Explore by Feeling',btn('all-topics','All themes','text-button','arrow'))+'<div class="tiles">'+topics.slice(0,4).map(tile).join('')+'</div></section>'+
     (recents||saved?'<div class="short-grid"><section class="section">'+listTitle('Recently searched')+'<div class="entry-list">'+(recents||hint('Your journal is ready','Your next search will appear here.'))+'</div></section>'+
@@ -230,7 +250,7 @@ function render() {
   document.querySelector('#desktop-nav').innerHTML=navHTML;
   document.querySelector('#mobile-nav').innerHTML=navHTML;
   main.classList.toggle('subpage',page!=='home');
-  const view={home,discover,library,settings,results};
+  const view={home,discover,library,settings,results,'our-sukhan':room.view};
   main.innerHTML=view[page]();
 }
 function enterResult(entry,replacingSearch=false) {
@@ -262,7 +282,7 @@ async function api(path,data) {
     response=await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:AbortSignal.timeout(26000)});
   } catch { throw new Error('Connection unavailable. Offline entries are still accessible.'); }
   const result=await response.json();
-  if (!response.ok) throw new Error(result.error||'Please try again.');
+  if (!response.ok) throw Object.assign(new Error(result.error||'Please try again.'),{status:response.status});
   return result;
 }
 async function runSearch(raw) {
@@ -490,6 +510,12 @@ document.addEventListener('click',async event=>{
     case 'image': imageSheet(); break;
     case 'open-settings': closeSheet(); navigate('settings'); break;
     case 'focus-query': closeSheet(); document.querySelector('#query').focus(); break;
+    case 'ask-shair': {
+      const input=document.querySelector('#query');
+      input.placeholder='Type or paste a line of poetry…';
+      input.focus();
+      break;
+    }
     case 'copy-entry-link': await copy(new URL('#entry/'+value,location.href).href); break;
     case 'copy-link': await copy(location.origin+'/?q='); break;
     case 'install': if(installPrompt) { await installPrompt.prompt(); installPrompt=null; render(); } break;
@@ -504,7 +530,7 @@ document.addEventListener('change',event=>{
 });
 document.addEventListener('submit',async event=>{
   const form=event.target;
-  if (form.id==='card-form') return;
+  if (form.id==='card-form' || form.dataset.roomForm) return;
   event.preventDefault();
   const data=new FormData(form);
   if (form.id==='search-form') runSearch(data.get('query'));
@@ -578,11 +604,12 @@ window.addEventListener('beforeinstallprompt',event=>{
   event.preventDefault(); installPrompt=event; if(page==='settings') render();
 });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',theme);
-window.addEventListener('storage',event=>{ if(event.key==='sukhan-v1'){ state=load(localStorage); theme(); render(); } });
+window.addEventListener('storage',event=>{ if(event.key===storageKey(role)){ state=load(localStorage,role); theme(); render(); } });
 theme();
 dialog.dataset.flash='';
 dialog.dataset.word='';
 openRoute();
+if (page!=='our-sukhan') room.refresh();
 const queryParams=new URLSearchParams(location.search);
 const incoming=queryParams.get('q') || queryParams.get('text') || (queryParams.has('share')?queryParams.get('title') || queryParams.get('url'):'');
 if (incoming) history.replaceState(null,'',location.pathname);

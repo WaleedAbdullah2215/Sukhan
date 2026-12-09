@@ -1,3 +1,4 @@
+import { createPrivateSpace } from './private-space.mjs';
 import http from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
@@ -115,13 +116,18 @@ export function createServer(config=process.env) {
     }
     if (++limits.get(key).total>18) throw new RequestError(429,'Too many requests. Please wait a minute.');
   }
-  return http.createServer(async (req,res) => {
+  const privateSpace=createPrivateSpace(config,{json,body,rate,RequestError});
+  const server=http.createServer(async (req,res) => {
     res.setHeader('X-Content-Type-Options','nosniff');
     res.setHeader('Referrer-Policy','no-referrer');
     res.setHeader('X-Frame-Options','DENY');
     res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
     try {
       const url=new URL(req.url,'http://localhost');
+      if (url.pathname.startsWith('/api/private/')) {
+        if (!privateSpace) throw new RequestError(404,'The private room has not been configured.');
+        return await privateSpace(req,res,url.pathname);
+      }
       if (url.pathname==='/api/status' && req.method==='GET') return json(res,200,{ai});
       if (url.pathname.startsWith('/api/')) {
         if (req.method!=='POST') throw new RequestError(405,'Method unavailable.');
@@ -165,6 +171,19 @@ export function createServer(config=process.env) {
       else res.end();
     }
   });
+  if (privateSpace) {
+    let timer;
+    function deliver() {
+      try { privateSpace.deliverWhenDue(); }
+      catch { console.error('Private poetry delivery could not be saved.'); }
+    }
+    server.on('listening',()=>{
+      deliver();
+      timer=setInterval(deliver,30_000).unref();
+    });
+    server.on('close',()=>clearInterval(timer));
+  }
+  return server;
 }
 if (process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
   const port=Number(process.env.PORT || 3000), host=process.env.HOST || '127.0.0.1';

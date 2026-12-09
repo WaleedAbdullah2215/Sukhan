@@ -54,3 +54,25 @@ Browser smoke test: look up Hijr, save it and add a note, search for a misspelle
 ## Sources and assets
 
 Individual entries link to the editorial sources. The catalog uses Rekhta and Rekhta Dictionary, Columbia Urdu Poetry Group, and additional literary references. Translations and commentary in the app are Sukhan’s own. The [1868 Ghalib portrait and source credit](https://commons.wikimedia.org/wiki/File:A_print_of_what_apparently_the_only_photo_taken_of_Galib.jpg) are included on his profile. The rose illustration was generated for Sukhan. Noto Nastaliq Urdu and Cormorant are bundled with their SIL Open Font License files in `public/assets/`.
+
+## Our Sukhan
+
+The private room is optional. The public app still opens normally with no account. To enable the room, set two distinct random access keys in `.env` (at least 24 characters each, for example generate each with `openssl rand -hex 24`). Configure the display names with `SUKHAN_EDITOR_NAME` and `SUKHAN_READER_NAME`. Each person opens **Our Sukhan** and uses their own key. Use HTTPS for phone access. For local HTTP testing only, set `SUKHAN_COOKIE_INSECURE=1`.
+
+The editor can compose or import selections, check catalog matches, review and preview drafts, and plan delivery by date or by collection order, shuffle, priority, or theme. Plain text imports use blank lines between verses. JSON accepts an array of entries. CSV uses headers. Both support `urdu`, `roman`, `poet`, `meaning`, `romanMeaning`, `detail`, `vocabulary`, `theme`, `source`, `note`, and `date` (`YYYY-MM-DD`). At minimum add a verse and a short meaning before saving. Screenshot transcription requires a configured vision provider and explicit consent. Only supplied selections can become letters.
+
+The private room uses the configured time zone and makes the current day's selection on the reader's first visit or when the editor delivers it manually. It snapshots the delivered letter for the archive. The reader can keep letters, react, and reply. The editor can read and respond. Personal search preferences and bookmarks are scoped to each profile on the current device. Private letters and replies live on the server at `SUKHAN_PRIVATE_FILE`. For a deployed instance, mount that file's parent directory on a durable private volume and include it in private backups. Run one server instance for this file-backed store. In-memory sign-in sessions expire after seven days and are reset by a server restart.
+
+For Home Screen and Lock Screen widgets and optional daily reading reminders, see [the iPhone companion setup](ios/README.md). The widgets display public vocabulary and a doorway to the reading room.
+
+### Private anthology and Through My Eyes
+
+Set `SUKHAN_ANTHOLOGY_FILE` to a private JSON path before starting the server, or use **Our Sukhan → All-time favorites → Import collection** with the editor account. The seed accepts a JSON array or an object containing an `entries`, `items`, `poems`, or `collection` array. Entries can be strings or objects with an original text field (`originalText`, `original_text`, `text`, `poetry`, `urdu`, `verse`, or `content`). Each record retains the exact text and original metadata. Reimporting the same records leaves their annotations intact. Keep the source file outside `public/` and outside Git.
+
+Use **Prepare a letter** to review a selection before it enters the delivery queue. The anthology is editor-only. Where the local catalog recognizes a verse confidently, it can prefill an editable edition. Other records retain their source wording and await review. Enter a source, literary form, reading level, group, and interpretation when you have them. **Build reading confidence** starts with beginner or unrated letters and opens later stages as letters accumulate. The delivery time uses the private room's configured time zone. When enabled, the running server checks twice a minute. Opening the reading room also checks whether today's letter is due.
+
+The envelope uses a 120 ms press response, a 260 ms flap turn and a 490 ms paper lift with decelerating easing. The letter settles in 290 ms with a 55 ms typography stagger. Animations use transform and opacity. Keyboard activation skips the envelope gesture, and Reduce Motion removes the reveal. No animation runtime is required.
+
+### Our 100 Days of Poetry
+
+From **All-time favorites**, open **Prepare a letter**, review its text and meaning, and check **Approve for Our 100 Days of Poetry** before saving. The book starts with the first such delivery. Each reading-room date contributes at most one page. It uses your existing delivery time and waits on days with no eligible approved poem. Regular selections can resume after page 100. Roha can browse earlier pages and keep a memory on any page. The memory is visible only to her.
