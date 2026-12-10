@@ -95,7 +95,8 @@ function searchForm(examples=false) {
     (examples?'<span>Try</span>'+[['Hijr','Hijr'],['Gawara','Gawara'],['Dil-e-nadaan…','Dil e nadan tujhe hua kya hai']].map(([title,query])=>btn('search',title,'chip','',query)).join('')+btn('paste','Paste','chip','copy'):'')+'</div></div>';
 }
 function poetryCard(entry) {
-  return '<article class="poetry-card"><div class="card-top"><div class="kicker">'+icon('book',15)+' Shair of the day</div>'+favorite(entry)+'</div>'+
+  return '<article class="poetry-card"><div class="card-top"><div class="kicker">'+icon('book',15)+' Shair of the day</div><div class="poetry-card-actions">'+
+    mini('speak','Listen to the shair in Urdu','sound',entry.id)+favorite(entry)+'</div></div>'+
     '<p class="verse ur" lang="ur" dir="rtl">'+escape(entry.urdu)+'</p><div class="card-foot"><span class="poet-credit">'+escape(byId[entry.poet].title)+'</span>'+
     btn('entry','Read interpretation','text-button','arrow',entry.id)+'</div></article>';
 }
@@ -230,9 +231,11 @@ function resultEntry(entry) {
 function results() {
   if (pending) return searchForm()+'<div class="reading result"><p class="request-status" role="status" data-pending="true">'+assistantThinking+'</p><div aria-hidden="true"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div></div>';
   if (active) return searchForm()+resultEntry(active);
+  const urduQuery=/\p{Script=Arabic}/u.test(queryText);
   return searchForm()+'<div class="reading">'+hint('No confident match',noMatch?.error || 'Sukhan couldn’t find a reliable meaning for “'+queryText+'”. Try another spelling or add a line for context.')+
+    (urduQuery?'<div class="actions">'+btn('listen-text','Listen to what you typed','outline','sound',queryText)+'</div>':'')+
     (noMatch?.matches?.length?'<section class="result" style="margin-top:15px"><h2>Possible matches</h2><div class="entry-list">'+noMatch.matches.map(entry=>entryRow(entry)).join('')+'</div></section>':'')+
-    (/\p{Script=Arabic}/u.test(queryText)?versesForWord(queryText):'')+'</div>';
+    (urduQuery?versesForWord(queryText):'')+'</div>';
 }
 function library() {
   const collection=state.collections[collectionId];
@@ -724,6 +727,7 @@ document.addEventListener('click',async event=>{
       break;
     case 'close': closeSheet(); break;
     case 'speak': if (entry) listenUrdu(entry.urdu,{pronunciation:entry.pronunciation}); break;
+    case 'listen-text': listenUrdu(value); break;
     case 'listen-device': deviceVoice(value); break;
     case 'send-couplet': {
       if (role!=='editor' || !entry || control.disabled) break;

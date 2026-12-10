@@ -85,6 +85,8 @@ h3{font-size:30px;letter-spacing:-.023em}
 .card-top .kicker{margin:0}
 .card-top .icon-button{width:35px;height:35px}
 .poetry-card .icon-button{background:#5d2530bb;color:#f4dfc0;border-color:#c4937670}
+.poetry-card-actions{display:flex;gap:8px}
+.poetry-card-actions .icon-button{min-width:44px;min-height:44px}
 .is-saved svg{fill:currentColor}
 .card-foot{margin-top:auto;border-top:1px solid #e0b78a55;padding-top:10px}
 .poetry-card .card-foot .text-button{color:#f6e2c6;min-height:30px;font-size:12px}
