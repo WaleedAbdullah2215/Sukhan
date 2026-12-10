@@ -14,9 +14,10 @@ def main():
     parser.add_argument("reference", type=Path, help="A recording of your own voice")
     parser.add_argument("transcript", type=Path, help="UTF-8 transcript of the recording")
     parser.add_argument("--port", type=int, default=8766)
+    parser.add_argument("--export-profile", type=Path, help="Write a voice profile for on-device playback and exit")
     options = parser.parse_args()
     token = os.environ.get("SUKHAN_NARRATOR_TOKEN", "")
-    if len(token) < 32:
+    if not options.export_profile and len(token) < 32:
         parser.error("Set SUKHAN_NARRATOR_TOKEN to a random value of at least 32 characters.")
     transcript = options.transcript.read_text(encoding="utf-8").strip()
     if not options.reference.is_file() or not transcript:
@@ -30,6 +31,16 @@ def main():
     dtype = torch.float16 if device == "mps" else torch.float32
     model = OmniVoice.from_pretrained("k2-fsa/OmniVoice", device_map=device, dtype=dtype)
     voice = model.create_voice_clone_prompt(ref_audio=str(options.reference), ref_text=transcript)
+    if options.export_profile:
+        frames = voice.ref_audio_tokens.shape[-1]
+        if not 1 <= frames <= 500:
+            parser.error("Use the short reference take for on-device playback.")
+        profile = {"version":1,"text":voice.ref_text,"tokens":voice.ref_audio_tokens.detach().cpu().tolist()}
+        fd = os.open(options.export_profile, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd,"w",encoding="utf-8") as output:
+            json.dump(profile,output,ensure_ascii=False,separators=(",",":"))
+        print("Saved the private voice profile.",flush=True)
+        return
 
     class Narrator(BaseHTTPRequestHandler):
         def setup(self):

@@ -13,7 +13,7 @@ let state=load(localStorage);
 let page='home', active=null, pending=false, noMatch=null, approximate=false, depth=state.settings.depth;
 let queryText='', topic='', libraryFilter='recent', collectionId='', librarySearch='', order='new';
 let requestId=0, toastTimer, aiAvailable=false, aiProvider=null, providerVoice=false, recognition, installPrompt;
-let recording, sheetRequest, scene, sceneAnimation, photoURL, playbackURL, statusRequest;
+let recording, sheetRequest, scene, sceneAnimation, photoURL, playbackURL, statusRequest, personalVoiceWorker;
 let lookupNotice='', onlineExplanation=null;
 let followup='', followupQuestion='';
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
@@ -452,25 +452,73 @@ function deviceVoice(text) {
 function listenUrdu(text,{privateLetter=false,pronunciation=''}={}) {
   if (!text?.trim()) return;
   const online=navigator.onLine!==false;
+  const configured=room.deviceVoice;
+  const personal=online && configured && navigator.gpu && navigator.storage?.getDirectory;
+  const enabled=personal && localStorage.getItem('sukhan-personal-voice')==='ready';
   showSheet('Listen in Urdu','<form id="listen-form" class="assistant-form" data-private="'+privateLetter+'">'+
     '<p lang="ur" dir="rtl" class="ur narration-text">'+escape(text)+'</p><input type="hidden" name="text" value="'+escape(text)+'">'+
     (pronunciation?'<p class="muted">'+escape(pronunciation)+'</p>':'')+
+    (personal&&!enabled?'<p class="muted assistant-privacy">Waleed’s voice reads new text on this device after a one-time model download of about 1.3 GB. Use Wi-Fi.</p>':'')+
+    (configured&&online&&!personal?'<p class="muted">This browser can use online Urdu narration. Waleed’s on-device voice needs a compatible WebGPU browser.</p>':'')+
     (privateLetter && online?'<p class="muted assistant-privacy">Online playback sends only this verse to our speech provider. '+escape(privacyNote())+'</p>':'')+
-    '<div class="actions">'+(online?'<button type="submit" class="primary">Prepare audio</button>':'')+
+    '<div class="actions">'+(personal?'<button type="submit" value="personal" class="primary">'+(enabled?'Play Waleed’s voice':'Set up Waleed’s voice')+'</button>':'')+
+    (online?'<button type="submit" value="standard" class="'+(personal?'outline':'primary')+'">Prepare online audio</button>':'')+
     btn('listen-device','Use device voice','outline','sound',text)+'</div><p class="request-status" role="status"></p></form>');
-  if (online && !privateLetter) prepareAudio(dialog.querySelector('#listen-form'));
+  const form=dialog.querySelector('#listen-form');
+  if (enabled) preparePersonalVoice(form);
+  else if (online && !privateLetter && !configured) prepareAudio(form);
 }
 function prepareAudio(form) {
   sheetTask(form,'Preparing Urdu audio…',signal=>api(role?'private/listen':'listen',{
     text:form.elements.text.value,privateLetter:form.dataset.private==='true'
   },signal),result=>{
     const bytes=Uint8Array.from(atob(result.audio),char=>char.charCodeAt(0));
-    showSheet('Listen in Urdu','<div class="narration-player"><p class="muted">'+(result.personal?'Waleed’s voice · AI-generated narration':'AI-generated Urdu narration')+'</p>'+
-      '<audio controls aria-label="Urdu narration"></audio></div>'+btn('close','Done','primary'));
-    const audio=dialog.querySelector('audio');
-    playbackURL=URL.createObjectURL(new Blob([bytes],{type:'audio/wav'}));
-    audio.src=playbackURL;
-    audio.play().catch(()=>{});
+    playNarration(bytes,result.personal?'Waleed’s voice · AI-generated narration':'AI-generated Urdu narration');
+  });
+}
+function playNarration(bytes,label) {
+  showSheet('Listen in Urdu','<div class="narration-player"><p class="muted">'+escape(label)+'</p>'+
+    '<audio controls aria-label="Urdu narration"></audio></div>'+btn('close','Done','primary'));
+  const audio=dialog.querySelector('audio');
+  playbackURL=URL.createObjectURL(new Blob([bytes],{type:'audio/wav'}));
+  audio.src=playbackURL;
+  audio.play().catch(()=>{});
+}
+function preparePersonalVoice(form) {
+  sheetTask(form,'Getting Waleed’s voice ready…',async signal=>{
+    const response=await fetch('/api/private/voice-profile',{cache:'no-store',signal});
+    if (!response.ok) throw new Error('Waleed’s voice is unavailable. Reopen the reading room and try again.');
+    const voice=await response.json();
+    signal.throwIfAborted();
+    personalVoiceWorker||=new Worker('/personal-voice-worker.mjs',{type:'module'});
+    const worker=personalVoiceWorker;
+    return new Promise((resolve,reject)=>{
+      function cleanup() {
+        signal.removeEventListener('abort',abort);
+        worker.removeEventListener('message',receive);
+        worker.removeEventListener('error',failed);
+      }
+      function stop(error) {
+        cleanup();
+        worker.terminate();
+        personalVoiceWorker=undefined;
+        reject(error);
+      }
+      function abort() { stop(signal.reason); }
+      function failed() { stop(new Error('This device couldn’t run Waleed’s voice. You can use online audio instead.')); }
+      function receive({data}) {
+        if (data.progress) form.querySelector('.request-status').textContent=data.progress;
+        else if (data.error) stop(new Error(data.error));
+        else if (data.audio) { cleanup(); resolve(data.audio); }
+      }
+      signal.addEventListener('abort',abort,{once:true});
+      worker.addEventListener('message',receive);
+      worker.addEventListener('error',failed,{once:true});
+      worker.postMessage({text:form.elements.text.value,voice});
+    });
+  },audio=>{
+    try { localStorage.setItem('sukhan-personal-voice','ready'); } catch {}
+    playNarration(audio,'Waleed’s voice · generated on this device');
   });
 }
 function putQuery(value) {
@@ -505,8 +553,8 @@ async function sheetTask(form,message,task,done) {
   const request=new AbortController();
   sheetRequest=request;
   const status=form.querySelector('.request-status');
-  const button=form.querySelector('button[type="submit"],button:not([type])');
-  if (button) button.disabled=true;
+  const buttons=form.querySelectorAll('button[type="submit"],button:not([type])');
+  buttons.forEach(button=>button.disabled=true);
   status.dataset.pending='true';
   status.textContent=message;
   try {
@@ -515,7 +563,7 @@ async function sheetTask(form,message,task,done) {
   } catch (error) {
     if (!request.signal.aborted && form.isConnected) status.textContent=error.message;
   } finally {
-    if (button) button.disabled=false;
+    buttons.forEach(button=>button.disabled=false);
     delete status.dataset.pending;
     if (sheetRequest===request) sheetRequest=null;
   }
@@ -826,7 +874,10 @@ document.addEventListener('submit',async event=>{
   event.preventDefault();
   const data=new FormData(form);
   if (form.id==='search-form') runSearch(data.get('query'));
-  if (form.id==='listen-form') prepareAudio(form);
+  if (form.id==='listen-form') {
+    if (event.submitter?.value==='personal') preparePersonalVoice(form);
+    else prepareAudio(form);
+  }
   if (form.id==='library-filter-form') {
     librarySearch=data.get('text'); order=data.get('order'); render();
   }

@@ -4,7 +4,7 @@ import { mergeAnthology, similarSources, literaryKinds, letterCategories } from 
 import { normalize } from './public/search.mjs';
 import { byId, letterSelection } from './public/catalog.mjs';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 
 const empty = () => ({ queue: [], letters: {}, rules: { mode: 'ordered', repeat: false, theme: '' } });
@@ -13,6 +13,23 @@ const fields = { urdu: 1400, roman: 1400, poet: 120, meaning: 1800, romanMeaning
 const digest = value => createHash('sha256').update(value).digest();
 const clean = (value, limit) => typeof value === 'string' ? value.trim().slice(0, limit) : '';
 const profiles = ['editor', 'reader'];
+
+function readVoiceProfile(file) {
+  try {
+    if (statSync(file).size>64_000) throw new Error('Voice profile is too large.');
+    const {version,text,tokens}=JSON.parse(readFileSync(file,'utf8'));
+    const frames=tokens?.[0]?.length;
+    if (version!==1 || typeof text!=='string' || !text.trim() || text.length>700 || !Array.isArray(tokens) ||
+      tokens.length!==8 || !frames || frames>500 || !tokens.every(track=>Array.isArray(track) &&
+        track.length===frames && track.every(token=>Number.isInteger(token) && token>=0 && token<1024))) {
+      throw new Error('Voice profile is invalid.');
+    }
+    return {version,text,tokens};
+  } catch (error) {
+    if (error.code!=='ENOENT') console.error('Could not load the optional on-device narrator profile.');
+    return null;
+  }
+}
 
 function dated(entry, day) {
   return entry.date === day;
@@ -55,6 +72,7 @@ export function createPrivateSpace(config, { json, body, rate, requireText, narr
   }));
   const enabled = profiles.every(role => credentials[role].key) && !timingSafeEqual(credentials.editor.key, credentials.reader.key);
   if (!enabled) return null;
+  const voiceProfile=readVoiceProfile(config.SUKHAN_DEVICE_VOICE_FILE || '/etc/secrets/sukhan-voice.json');
   const database=config.DATABASE_URL?postgresStore(config.DATABASE_URL):null;
   let revision;
   let operations=Promise.resolve();
@@ -134,6 +152,7 @@ export function createPrivateSpace(config, { json, body, rate, requireText, narr
   function workspace(role, day) {
     return {
       role, name: credentials[role].name, colleague: credentials[role === 'editor' ? 'reader' : 'editor'].name, day,
+      deviceVoice:Boolean(voiceProfile),
       letters: Object.values(state.letters).sort((a,b) => b.day.localeCompare(a.day) || (b.sentAt || '').localeCompare(a.sentAt || '')).map(({memory,...letter})=>({
         ...letter, ...(role==='reader'?{memory}:{}),
         ...(role==='reader'?{entry:Object.fromEntries(Object.entries(letter.entry).filter(([key])=>key!=='anthologyId'))}:{})
@@ -168,6 +187,11 @@ export function createPrivateSpace(config, { json, body, rate, requireText, narr
         if (role==='reader' && clock().time >= (state.rules.time || '00:00')) await publish(day);
         return json(res,200,workspace(role,day));
       });
+    }
+    if (action === 'voice-profile' && req.method === 'GET') {
+      if (!role) throw new RequestError(401,'Enter your access key to read in Waleed’s voice.');
+      if (!voiceProfile) throw new RequestError(404,'A personal voice hasn’t been set up.');
+      return json(res,200,voiceProfile);
     }
     if (req.method !== 'POST') throw new RequestError(405, 'Method unavailable.');
     if (req.headers['content-type']?.split(';')[0].trim() !== 'application/json') throw new RequestError(415, 'Send JSON.');

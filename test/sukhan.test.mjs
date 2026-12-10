@@ -217,6 +217,8 @@ test('Urdu audio uses the configured narrator, validates WAV output, and skips c
   }),t);
   const post=(address,privateLetter,text='اردو شعر')=>fetch(address+'/api/listen',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,privateLetter})});
   const google=await listen(createServer({GEMINI_API_KEY:'mock',GEMINI_API_BASE_URL:mock}),t);
+  assert.equal((await fetch(google+'/voice-engine/omnivoice-engine.js')).status,200);
+  assert.equal((await fetch(google+'/personal-voice-worker.mjs')).status,200);
   const standard=await post(google,false);
   assert.equal(standard.status,200);
   assert.deepEqual(await standard.json(),{audio:wav.toString('base64'),personal:false});

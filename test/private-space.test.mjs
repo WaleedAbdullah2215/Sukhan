@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { once } from 'node:events';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from '../server.mjs';
@@ -37,7 +37,10 @@ test('private letters are isolated by role, delivered as snapshots, and survive 
   const directory=await mkdtemp(join(tmpdir(),'sukhan-private-test-'));
   t.after(()=>rm(directory,{recursive:true,force:true}));
   const editorKey='e'.repeat(32), readerKey='r'.repeat(32);
-  const config={SUKHAN_EDITOR_KEY:editorKey,SUKHAN_READER_KEY:readerKey,SUKHAN_PRIVATE_FILE:join(directory,'private.json')};
+  const voiceFile=join(directory,'voice.json');
+  const voiceProfile={version:1,text:'اردو عبارت',tokens:Array.from({length:8},()=>[15,2])};
+  await writeFile(voiceFile,JSON.stringify(voiceProfile));
+  const config={SUKHAN_EDITOR_KEY:editorKey,SUKHAN_READER_KEY:readerKey,SUKHAN_PRIVATE_FILE:join(directory,'private.json'),SUKHAN_DEVICE_VOICE_FILE:voiceFile};
   async function launch() {
     const server=createServer(config);
     server.listen(0,'127.0.0.1');
@@ -58,9 +61,14 @@ test('private letters are isolated by role, delivered as snapshots, and survive 
     return header.split(';')[0];
   }
   assert.equal((await request('workspace')).status,401);
+  assert.equal((await request('voice-profile')).status,401);
   assert.equal((await request('signin',{key:'bad'})).status,401);
   let editor=await signIn(editorKey);
   const reader=await signIn(readerKey);
+  const voice=await request('voice-profile',undefined,reader);
+  assert.equal(voice.headers.get('cache-control'),'no-store');
+  assert.deepEqual(await voice.json(),voiceProfile);
+  assert.equal((await fetch(base+'/voice.json')).status,404);
   const original={urdu:'ایک شعر',meaning:'An example verse',note:'An original private note'};
   assert.equal((await request('entry',original,reader)).status,403);
   assert.equal((await request('entry',original)).status,401);
@@ -72,6 +80,8 @@ test('private letters are isolated by role, delivered as snapshots, and survive 
   assert.equal(delivered.headers.get('cache-control'),'no-store');
   const room=await delivered.json();
   assert.equal(room.queue,undefined);
+  assert.equal(room.deviceVoice,true);
+  assert.equal(room.tokens,undefined);
   assert.equal(room.letters[0].entry.note,original.note);
   const day=room.day;
   await request('reaction',{day,reaction:true},reader);

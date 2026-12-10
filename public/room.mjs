@@ -403,6 +403,7 @@ export function createRoom({render, profile, api, announce, openSheet, closeShee
     } finally { if (submit) submit.disabled=false; }
   });
   return { view, personalHome, refresh, sendCouplet: id=>mutate('send-couplet',{id}),
+    get deviceVoice() { return data?.deviceVoice===true; },
     hasSentCouplet: id=>Boolean(data?.letters.some(letter=>letter.id==='sent-'+data.day+'-'+id)), get active() { return Boolean(data); },
     get scene() { return [data?.role || (loading?'loading':'signin'),shelf,selected]; } };
 }

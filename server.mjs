@@ -11,6 +11,7 @@ import { createNarration } from './narration.mjs';
 try { process.loadEnvFile('.env'); } catch (error) { if (error.code !== 'ENOENT') throw error; }
 
 const root = fileURLToPath(new URL('./public',import.meta.url));
+const voiceEngine = fileURLToPath(new URL('./node_modules/@vocoloco/engine',import.meta.url));
 const mime = {'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.ttf':'font/ttf','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.json':'application/json','.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.txt':'text/plain'};
 const string = {type:'string'};
 const strings = {type:'array',items:string};
@@ -155,7 +156,7 @@ export function createServer(config=process.env) {
     res.setHeader('X-Content-Type-Options','nosniff');
     res.setHeader('Referrer-Policy','no-referrer');
     res.setHeader('X-Frame-Options','DENY');
-    res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
+    res.setHeader('Content-Security-Policy',"default-src 'self'; connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
     try {
       const url=new URL(req.url,'http://localhost');
       if (url.pathname.startsWith('/api/private/')) {
@@ -216,8 +217,10 @@ export function createServer(config=process.env) {
         throw new RequestError(404,'Endpoint unavailable.');
       }
       if (!['GET','HEAD'].includes(req.method)) throw new RequestError(405,'Method unavailable.');
-      const path=resolve(root,'.'+decodeURIComponent(url.pathname==='/'?'/index.html':url.pathname));
-      if (!path.startsWith(root+sep) || !mime[extname(path)]) throw new RequestError(404,'Page unavailable.');
+      const engineFile=/^\/voice-engine\/([a-z0-9-]+\.js)$/.exec(url.pathname);
+      const staticRoot=engineFile?voiceEngine:root;
+      const path=resolve(staticRoot,engineFile?.[1] || '.'+decodeURIComponent(url.pathname==='/'?'/index.html':url.pathname));
+      if (!path.startsWith(staticRoot+sep) || !mime[extname(path)]) throw new RequestError(404,'Page unavailable.');
       const info=await stat(path).catch(()=>null);
       if (!info?.isFile()) throw new RequestError(404,'Page unavailable.');
       const payload=req.method==='HEAD'?undefined:await readFile(path);
