@@ -27,7 +27,7 @@ To use Gemini at $0, create an API key in [Google AI Studio](https://aistudio.go
 
 **Search** requests an AI explanation and keeps any matching catalog entry with its editorial sources. Choose **Catalog only** to look up a word locally. Search falls back to the available catalog entry if the provider is unavailable. **Ask AI** sends a direct question, the photo button can transcribe or answer a question about a photo, and the microphone records up to 25 seconds for Gemini transcription on HTTPS or localhost. Transcripts are editable. Shortcut links send queries to AI only when enabled in Settings.
 
-If the live service at `/api/status` reports `"ai": false`, check **Environment** on the exact Render web service that serves your app. The variable name is `GEMINI_API_KEY` (or `GOOGLE_API_KEY`). Paste the full key as the value and choose **Save and deploy**. A local `.env` or an unlinked environment group does not configure the live service. The status endpoint confirms the presence of a key. An **Ask AI** request checks whether Google accepts it.
+If the live service at `/api/status` reports `"ai": false`, check **Environment** on the exact Render web service that serves your app. Use the case-sensitive name `GEMINI_API_KEY` for new setups. Sukhan also accepts `Gemini_API_Key`, used on the existing Render service, and `GOOGLE_API_KEY`. Paste the full key as the value and choose **Save and deploy**. The status endpoint confirms the presence of a key. An **Ask AI** request checks whether Google accepts it.
 
 An existing OpenAI-compatible deployment can keep using `AI_API_KEY`, `AI_BASE_URL`, `AI_MODEL` and `AI_OCR_MODEL` for text and photos. When both keys are set, Gemini handles requests and failures do not switch to OpenAI.
 

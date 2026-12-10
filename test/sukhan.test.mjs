@@ -121,7 +121,7 @@ test('Gemini handles text, image and audio requests without falling back after a
     res.end(JSON.stringify(status===400 ? {error:{details:[{reason:'API_KEY_INVALID'}]}} : {candidates:[{content:{parts}}]}));
   });
   const upstream=await listen(provider,t);
-  const address=await listen(createServer({GOOGLE_API_KEY:' test-gemini ',GEMINI_API_BASE_URL:upstream,AI_API_KEY:'test-openai',AI_BASE_URL:upstream}),t);
+  const address=await listen(createServer({Gemini_API_Key:' test-gemini ',GEMINI_API_BASE_URL:upstream,AI_API_KEY:'test-openai',AI_BASE_URL:upstream}),t);
   const post=(name,body)=>fetch(address+'/api/'+name,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   assert.deepEqual(await (await fetch(address+'/api/status')).json(),{ai:true,provider:'gemini',voice:true});
   assert.equal((await post('ask',{question:'What is hijr?'})).status,400);
