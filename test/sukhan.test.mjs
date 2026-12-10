@@ -81,7 +81,7 @@ test('API validates provider results, retrieves local attributions and keeps OCR
   const upstream=await listen(provider,t);
   const address=await listen(createServer({AI_API_KEY:'test-key',AI_BASE_URL:upstream,AI_MODEL:'test'}),t);
   const post=(name,body)=>fetch(address+'/api/'+name,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-  const response=await post('search',{query:'Teri har baat mohabbat mein',online:true});
+  const response=await post('search',{query:'Teri har baat mohabbat mein',online:false});
   assert.equal((await response.json()).entry.poet,'rahat-indori');
   assert.equal(calls,0);
   assert.equal((await (await post('search',{query:'an unfamiliar term',online:false})).json()).entry,null);
@@ -109,19 +109,32 @@ test('Gemini handles text, image and audio requests without falling back after a
   const provider=http.createServer(async (req,res)=>{
     const chunks=[];
     for await(const chunk of req) chunks.push(chunk);
-    requests.push({url:req.url,headers:req.headers,body:JSON.parse(Buffer.concat(chunks))});
-    const parts=[{thought:true,text:'ignored'},{text:JSON.stringify({text:'ہجر'})}];
+    const body=JSON.parse(Buffer.concat(chunks));
+    requests.push({url:req.url,headers:req.headers,body});
+    const text=body.generationConfig.responseJsonSchema.required.includes('kind') ? {
+      kind:'word',urdu:'ہجر',title:'Hijr',origin:'',pronunciation:'',meaning:'Separation from someone you long for.',
+      romanMeaning:'Judai.',detail:'The word often describes being apart.',deep:'The word can suggest longing.',
+      example:'',synonyms:[],antonyms:[],alternatives:[],related:[]
+    } : {text:'ہجر'};
+    const parts=[{thought:true,text:'ignored'},{text:JSON.stringify(text)}];
     res.writeHead(status,{'Content-Type':'application/json'});
-    res.end(JSON.stringify({candidates:[{content:{parts}}]}));
+    res.end(JSON.stringify(status===400 ? {error:{details:[{reason:'API_KEY_INVALID'}]}} : {candidates:[{content:{parts}}]}));
   });
   const upstream=await listen(provider,t);
-  const address=await listen(createServer({GEMINI_API_KEY:'test-gemini',GEMINI_API_BASE_URL:upstream,AI_API_KEY:'test-openai',AI_BASE_URL:upstream}),t);
+  const address=await listen(createServer({GOOGLE_API_KEY:' test-gemini ',GEMINI_API_BASE_URL:upstream,AI_API_KEY:'test-openai',AI_BASE_URL:upstream}),t);
   const post=(name,body)=>fetch(address+'/api/'+name,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   assert.deepEqual(await (await fetch(address+'/api/status')).json(),{ai:true,provider:'gemini',voice:true});
   assert.equal((await post('ask',{question:'What is hijr?'})).status,400);
   const search=await (await post('search',{query:'What is hijr?',online:true})).json();
   assert.equal(search.entry.id,'hijr');
-  assert.equal(requests.length,0);
+  assert.equal(search.entry.meaning,byId.hijr.meaning);
+  assert.match(search.explanation.meaning,/Separation/);
+  assert.equal(JSON.parse(requests[0].body.contents[0].parts[0].text).reference.id,'hijr');
+  const searchUnknown=await (await post('search',{query:'Please explain a term outside the catalog',online:true})).json();
+  assert.equal(searchUnknown.entry.generated,true);
+  assert.match(searchUnknown.entry.meaning,/Separation/);
+  assert.equal(searchUnknown.entry.poet,undefined);
+  assert.equal(requests.length,2);
 
   assert.deepEqual(await (await post('ask',{question:'What is hijr?',online:true})).json(),{text:'ہجر'});
   const question='What is the image about?';
@@ -129,8 +142,8 @@ test('Gemini handles text, image and audio requests without falling back after a
   assert.equal((await post('transcribe',{audio:'data:audio/m4a;base64,Yg==',online:true})).status,200);
   assert.equal((await post('transcribe',{audio:'data:audio/webm;base64,Yg=='})).status,400);
   assert.equal((await post('transcribe',{audio:'data:audio/mpeg;base64,%%%%',online:true})).status,400);
-  assert.equal(requests.length,3);
-  for (const request of requests) {
+  assert.equal(requests.length,5);
+  for (const request of requests.slice(2)) {
     assert.equal(request.url,'/models/gemini-3.1-flash-lite:generateContent');
     assert.equal(request.headers['x-goog-api-key'],'test-gemini');
     assert.equal(request.headers.authorization,undefined);
@@ -138,14 +151,30 @@ test('Gemini handles text, image and audio requests without falling back after a
     assert.deepEqual(request.body.generationConfig.responseJsonSchema.required,['text']);
     assert.equal(request.body.tools,undefined);
   }
-  assert.equal(JSON.parse(requests[0].body.contents[0].parts[0].text).reference.id,'hijr');
-  assert.deepEqual(requests[1].body.contents[0].parts,[{inlineData:{mimeType:'image/png',data:'YQ=='}},{text:question}]);
-  assert.deepEqual(requests[2].body.contents[0].parts[0].inlineData,{mimeType:'audio/m4a',data:'Yg=='});
+  assert.equal(JSON.parse(requests[2].body.contents[0].parts[0].text).reference.id,'hijr');
+  assert.deepEqual(requests[3].body.contents[0].parts,[{inlineData:{mimeType:'image/png',data:'YQ=='}},{text:question}]);
+  assert.deepEqual(requests[4].body.contents[0].parts[0].inlineData,{mimeType:'audio/m4a',data:'Yg=='});
 
   status=429;
   const limited=await post('ask',{question:'What is hijr?',online:true});
   assert.equal(limited.status,429);
   assert.match((await limited.json()).error,/usage limit/);
-  assert.equal(requests.length,4);
-  assert.match(requests[3].url,/generateContent$/);
+  assert.equal(requests.length,6);
+  assert.match(requests[5].url,/generateContent$/);
+  status=400;
+  const rejected=await post('ask',{question:'What is hijr?',online:true});
+  assert.equal(rejected.status,503);
+  assert.match((await rejected.json()).error,/Google rejected the Gemini key/);
+});
+
+test('missing key is reported separately from a successful catalog fallback',async t=>{
+  const address=await listen(createServer({GEMINI_API_KEY:' '}),t);
+  const post=(name,data)=>fetch(address+'/api/'+name,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+  assert.deepEqual(await (await fetch(address+'/api/status')).json(),{ai:false,provider:null,voice:false});
+  const search=await (await post('search',{query:'Hijr',online:true})).json();
+  assert.equal(search.entry.id,'hijr');
+  assert.equal(search.offline,true);
+  const ask=await post('ask',{question:'What is hijr?',online:true});
+  assert.equal(ask.status,503);
+  assert.match((await ask.json()).error,/missing GEMINI_API_KEY/);
 });

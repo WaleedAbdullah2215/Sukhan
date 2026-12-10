@@ -43,6 +43,10 @@ h3{font-size:30px;letter-spacing:-.023em}
 .search-form input{flex:1;min-width:0;height:42px;padding:0 7px;background:transparent;border:none;outline:none;font-size:15px}
 .search-form input:focus-visible{outline:none}
 .search-form input::placeholder{color:var(--muted);opacity:1}
+.search-scope{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;column-gap:10px;text-align:start;color:var(--muted);font-size:.78rem;padding-inline:4px;margin-top:2px}
+.search-scope .text-button{min-height:36px;padding-block:5px;font-size:inherit;text-decoration:underline;text-underline-offset:3px}
+.hero .search-scope{justify-content:flex-start}
+.lookup-notice{padding:10px 14px;border-inline-start:2px solid var(--accent);color:var(--muted);background:var(--surface)}
 .search-form .icon-button{border:0;background:transparent;width:37px;color:var(--muted)}
 .search-form .icon-button:hover{background:var(--accent-tint);color:var(--accent)}
 .primary,.outline,.text-button{border-radius:6px;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:8px 15px;font-weight:630;font-size:13px}
