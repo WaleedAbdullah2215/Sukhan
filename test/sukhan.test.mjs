@@ -155,6 +155,7 @@ test('Gemini handles text, image and audio requests without falling back after a
     assert.equal(request.body.tools,undefined);
   }
   assert.equal(JSON.parse(requests[2].body.contents[0].parts[0].text).reference.id,'hijr');
+  assert.match(requests[2].body.systemInstruction.parts[0].text,/Rowa’s AI Assistant/);
   assert.deepEqual(requests[3].body.contents[0].parts,[{inlineData:{mimeType:'image/png',data:'YQ=='}},{text:question}]);
   assert.deepEqual(requests[4].body.contents[0].parts[0].inlineData,{mimeType:'audio/m4a',data:'Yg=='});
 
