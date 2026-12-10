@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import http from 'node:http';
 import { setTimeout as delay } from 'node:timers/promises';
 import { byId, poems } from '../public/catalog.mjs';
-import { lookup, findTopic } from '../public/search.mjs';
+import { lookup, findTopic, versesContaining } from '../public/search.mjs';
 import { load, persist, record, saveEntry, removeSaved } from '../public/storage.mjs';
 import { createServer } from '../server.mjs';
 
@@ -21,6 +21,9 @@ test('Urdu, Roman Urdu, phonetic fragments and literary questions resolve to the
   assert.equal(lookup('I want to know whether two different poets wrote something about hijr').entry,null);
   assert.equal(lookup('a mysterious line that has no catalog entry').entry,null);
   assert.equal(findTopic('poetry about loneliness')[0],'Tanhaai');
+  assert.deepEqual(versesContaining('عِشق').map(entry=>entry.id),['ishq-ne-ghalib','sitaron-se-aage']);
+  assert.ok(versesContaining('گوارا').some(entry=>entry.id==='gawara-ghazal'));
+  assert.deepEqual(versesContaining('عش'),[]);
   for (const entry of poems) {
     assert.equal(entry.urdu.split('\n').length,2);
     assert.equal(entry.roman.split('\n').length,2);
@@ -164,7 +167,7 @@ test('Gemini handles text, image and audio requests without falling back after a
   status=400;
   const rejected=await post('ask',{question:'What is hijr?',online:true});
   assert.equal(rejected.status,503);
-  assert.match((await rejected.json()).error,/Google rejected the Gemini key/);
+  assert.match((await rejected.json()).error,/rejected the server’s API key/);
 });
 
 test('missing key is reported separately from a successful catalog fallback',async t=>{
@@ -176,5 +179,51 @@ test('missing key is reported separately from a successful catalog fallback',asy
   assert.equal(search.offline,true);
   const ask=await post('ask',{question:'What is hijr?',online:true});
   assert.equal(ask.status,503);
-  assert.match((await ask.json()).error,/missing GEMINI_API_KEY/);
+  assert.match((await ask.json()).error,/needs an API key/);
+});
+
+test('Urdu audio uses the configured narrator, validates WAV output, and skips caching private clips',async t=>{
+  const wav=Buffer.alloc(46);
+  wav.write('RIFF',0);
+  wav.writeUInt32LE(38,4);
+  wav.write('WAVEfmt ',8);
+  wav.writeUInt32LE(16,16);
+  wav.writeUInt16LE(1,20);
+  wav.writeUInt16LE(1,22);
+  wav.writeUInt32LE(24000,24);
+  wav.writeUInt32LE(48000,28);
+  wav.writeUInt16LE(2,32);
+  wav.writeUInt16LE(16,34);
+  wav.write('data',36);
+  wav.writeUInt32LE(2,40);
+  let calls=0;
+  const mock=await listen(http.createServer(async (req,res)=>{
+    const chunks=[];
+    for await (const chunk of req) chunks.push(chunk);
+    const payload=JSON.parse(Buffer.concat(chunks));
+    ++calls;
+    if(req.url==='/narrator') {
+      assert.equal(req.headers.authorization,'Bearer test-voice');
+      assert.equal(payload.text,'عشق');
+      res.end(wav);
+    } else {
+      assert.equal(req.url,'/interactions');
+      assert.equal(payload.input[0].content[0].text,'اردو شعر');
+      assert.equal(payload.store,false);
+      const content=[{type:'audio',data:wav.toString('base64')}];
+      res.end(JSON.stringify({steps:[{type:'model_output',content}]}));
+    }
+  }),t);
+  const post=(address,privateLetter,text='اردو شعر')=>fetch(address+'/api/listen',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,privateLetter})});
+  const google=await listen(createServer({GEMINI_API_KEY:'mock',GEMINI_API_BASE_URL:mock}),t);
+  const standard=await post(google,false);
+  assert.equal(standard.status,200);
+  assert.deepEqual(await standard.json(),{audio:wav.toString('base64'),personal:false});
+  await post(google,false);
+  assert.equal(calls,1);
+  await post(google,true);
+  assert.equal(calls,2);
+  const own=await listen(createServer({SUKHAN_NARRATOR_URL:mock+'/narrator',SUKHAN_NARRATOR_TOKEN:'test-voice'}),t);
+  assert.equal((await post(own,false)).status,503);
+  assert.deepEqual(await (await post(own,false,'عشق')).json(),{audio:wav.toString('base64'),personal:true});
 });

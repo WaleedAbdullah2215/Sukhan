@@ -47,6 +47,18 @@ h3{font-size:30px;letter-spacing:-.023em}
 .search-scope .text-button{min-height:36px;padding-block:5px;font-size:inherit;text-decoration:underline;text-underline-offset:3px}
 .hero .search-scope{justify-content:flex-start}
 .lookup-notice{padding:10px 14px;border-inline-start:2px solid var(--accent);color:var(--muted);background:var(--surface)}
+.verse-examples summary{min-height:44px;align-content:center;font-weight:650;cursor:pointer}
+.verse-examples summary .ur{font-size:1.1rem;color:var(--accent);line-height:1.7}
+.verse-examples[open] summary{margin-bottom:10px}
+.verse-examples>.outline{margin-top:12px}
+.verse-example>.actions{margin-block:4px 12px}
+.letter-sent{color:var(--muted);align-self:center;font-weight:650}
+.quick-letter,.verse-example .text-button{min-height:44px}
+.verse-question{flex-wrap:wrap}
+.verse-question .field{flex-basis:15rem}
+.narration-text{white-space:pre-line;font-size:1.4rem;margin:0}
+.narration-player{margin-bottom:16px}
+.narration-player audio{width:100%;display:block}
 .search-form .icon-button{border:0;background:transparent;width:37px;color:var(--muted)}
 .search-form .icon-button:hover{background:var(--accent-tint);color:var(--accent)}
 .primary,.outline,.text-button{border-radius:6px;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:8px 15px;font-weight:630;font-size:13px}

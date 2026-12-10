@@ -1,4 +1,4 @@
-import { byId, poems } from './catalog.mjs';
+import { byId, poems, letterSelection as entryDraft } from './catalog.mjs';
 import { lookup } from './search.mjs';
 import { icon } from './icons.mjs';
 
@@ -9,6 +9,7 @@ const action = (id, label, kind='outline', value='') => '<button type="button" c
 const text = (key, title, data, multi=false, type='text') => '<label class="room-field"><span>'+title+'</span>'+
   (multi?'<textarea class="field" name="'+key+'" rows="3" dir="auto">'+esc(data[key])+'</textarea>':'<input class="field" type="'+type+'" name="'+key+'" value="'+esc(data[key])+'">')+'</label>';
 const dateLabel = date => new Date(date+'T12:00:00').toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'});
+const letterKey = letter => letter.id || letter.day;
 const kinds=['Shair','Ghazal','Nazm','Quotation','Fragment','Punjabi poetry','English poetry','Personal writing','Unclassified'];
 const categories=['From my favorites','Especially for you','Something to think about','A little smile','A new word for you'];
 const difficulties=['Unrated','Beginner','Intermediate','Advanced'];
@@ -33,13 +34,6 @@ export function csvRows(input) {
   rows.push(row);
   return rows.filter(values=>values.some(Boolean));
 }
-function entryDraft(entry) {
-  return {urdu:entry.urdu,roman:entry.roman,poet:byId[entry.poet]?.title || '',meaning:entry.meaning,romanMeaning:entry.romanMeaning,
-    detail:entry.detail,vocabulary:[...new Set(Object.values(entry.terms || {}))].map(id=>{
-      const word=byId[id];
-      return word ? word.title+' — '+word.meaning : '';
-    }).filter(Boolean).join('\n'),theme:entry.tags?.[0] || '',source:entry.source || '',work:entry.work || ''};
-}
 function readDrafts(input, format) {
   if (format==='json') {
     const entries=JSON.parse(input);
@@ -57,7 +51,7 @@ function readDrafts(input, format) {
   });
 }
 
-export function createRoom({render, profile, api, announce, openSheet, closeSheet, imageData, catalogCandidates, navigateToHome}) {
+export function createRoom({render, profile, api, announce, openSheet, closeSheet, imageData, catalogCandidates, navigateToHome, listenUrdu}) {
   let data=null, loading=true, draft=null, drafts=[], selected='', savedOnly=false, message='', generation=0, shelf='', search='', shelfKind='All types', animated=false;
   function update(value) {
     const changed=data?.role!==value?.role;
@@ -88,7 +82,7 @@ export function createRoom({render, profile, api, announce, openSheet, closeShee
       '<span class="paper-bloom bloom-one">✿</span><span class="paper-bloom bloom-two">✦</span></div>'+
       '<div class="stationery-copy"><p class="issue-date">'+esc(dateLabel(data.day))+'</p><h2>Through My Eyes</h2>'+
       '<p>'+(letter?'A little piece of the poetry I love, for you.':'Your next poetry letter will appear here when it’s ready.')+'</p>'+
-      (letter?action('open','Open today’s letter','primary',letter.day):'')+'</div></section>';
+      (letter?action('open',letter.sentAt?'Open your new letter':'Open today’s letter','primary',letterKey(letter)):'')+'</div></section>';
   }
   function personalHome() {
     if (!data) return '';
@@ -105,6 +99,7 @@ export function createRoom({render, profile, api, announce, openSheet, closeShee
   }
   function letterView(letter, preview=false) {
     const entry=letter.entry;
+    const key=letterKey(letter);
     const catalogEntry=lookup(entry.urdu || '').entry;
     const poet=Object.values(byId).find(item=>item.type==='poet'&&item.title===entry.poet);
     return '<article tabindex="-1" class="letter-page'+(animated&&!preview?' letter-reveal':'')+'"><header class="letter-mast"><span class="kicker">'+(preview?'Selection preview':esc(entry.category || 'From my favorites'))+'</span><span>'+esc(dateLabel(letter.day))+'</span></header>'+
@@ -118,24 +113,24 @@ export function createRoom({render, profile, api, announce, openSheet, closeShee
       (entry.detail?'<details><summary>The feeling behind it</summary><p>'+esc(entry.detail)+'</p></details>':'')+
       (entry.vocabulary?'<details><summary>Little words to remember</summary><div class="word-index">'+entry.vocabulary.split('\n').filter(Boolean).map((word,index)=>{
         const name=word.split(/ [—–] /u)[0];
-        return preview?'<p>'+esc(word)+'</p>':action('word',name+(data.garden.includes(word)?' · learned':''),'chip',letter.day+'/'+index);
+        return preview?'<p>'+esc(word)+'</p>':action('word',name+(data.garden.includes(word)?' · learned':''),'chip',key+'/'+index);
       }).join('')+'</div></details>':'')+
       (supportedSource(entry.work)?'<p class="longer-work"><a class="source" href="'+esc(entry.work)+'" rel="noopener noreferrer" target="_blank">There is more to this story…</a></p>':'')+
       (entry.note?'<aside class="letter-note"><span class="kicker">A NOTE FROM '+esc(data.role==='editor'?data.name:data.colleague)+'</span><p>'+esc(entry.note)+'</p></aside>':'')+
-      (preview?'':(data.role==='editor'&&letter.reaction?'<p class="muted">♥ '+esc(data.colleague)+' reacted to this letter.</p>':'')+'<div class="actions">'+(data.role==='reader'?action('reaction',letter.reaction?'♥ Reacted':'♡ React','outline',letter.day)+
-        action('keep',letter.kept?'Saved in this room':'Keep this letter','outline',letter.day):'')+
+      (preview?'':(data.role==='editor'&&letter.reaction?'<p class="muted">♥ '+esc(data.colleague)+' reacted to this letter.</p>':'')+'<div class="actions">'+(data.role==='reader'?action('reaction',letter.reaction?'♥ Reacted':'♡ React','outline',key)+
+        action('keep',letter.kept?'Saved in this room':'Keep this letter','outline',key):'')+
         (poet?'<button type="button" class="outline" data-action="entry" data-value="'+poet.id+'">View poet</button>':'')+
         (catalogEntry?.type==='shair'?'<button type="button" class="outline" data-action="entry" data-value="'+catalogEntry.id+'">Explore this verse</button>':'')+
-        action('listen','Listen','outline',letter.day)+'</div>'+
+        action('listen','Listen in Urdu','outline',key)+'</div>'+
         '<section class="letter-thread"><h3>Replies</h3>'+letter.replies.map(reply=>'<div class="letter-reply"><strong>'+esc(reply.role===data.role?data.name:data.colleague)+'</strong><p>'+esc(reply.text)+'</p></div>').join('')+
-        '<form data-room-form="reply" data-day="'+letter.day+'"><label class="room-field">Leave a reply or ask a question<textarea class="field" name="text" maxlength="1800" required></textarea></label><button class="primary">Send reply</button></form></section>')+
+        '<form data-room-form="reply" data-day="'+esc(key)+'"><label class="room-field">Leave a reply or ask a question<textarea class="field" name="text" maxlength="1800" required></textarea></label><button class="primary">Send reply</button></form></section>')+
       '</article>';
   }
   function archive() {
     const items=data.letters.filter(letter=>!savedOnly||letter.kept);
     return '<section class="room-archive"><div class="section-head"><h2>Letter archive</h2>'+
       (data.role==='reader'?action('saved-only',savedOnly?'Show all letters':'Show saved letters','text-button'):'')+'</div>'+
-      (items.length?items.map(letter=>'<button class="archive-row" data-room-action="open" data-room-value="'+letter.day+'"><span>'+esc(dateLabel(letter.day))+'</span><span class="ur" lang="ur" dir="rtl">'+esc(letter.entry.urdu.split('\n')[0])+'</span>'+glyph('chevron')+'</button>').join(''):'<p class="muted">No letters to show yet.</p>')+'</section>';
+      (items.length?items.map(letter=>'<button class="archive-row" data-room-action="open" data-room-value="'+esc(letterKey(letter))+'"><span>'+esc(dateLabel(letter.day))+(letter.sentAt?' · Extra letter':'')+'</span><span class="ur" lang="ur" dir="rtl">'+esc(letter.entry.urdu.split('\n')[0])+'</span>'+glyph('chevron')+'</button>').join(''):'<p class="muted">No letters to show yet.</p>')+'</section>';
   }
   function anthology() {
     const shelves=['All entries','Favorites','Words That Are Ours'];
@@ -185,7 +180,7 @@ export function createRoom({render, profile, api, announce, openSheet, closeShee
     if (!data) return '<section class="private-gate">'+intro()+'<form class="result" data-room-form="signin"><h2>Enter the reading room</h2>'+
       '<label class="room-field">Private access key<input class="field" name="key" type="password" maxlength="256" required autocomplete="current-password"></label>'+
       '<p class="muted" role="status">'+esc(message)+'</p><button class="primary">Continue</button></form></section>';
-    const letter=data.letters.find(item=>item.day===selected);
+    const letter=data.letters.find(item=>letterKey(item)===selected);
     const back=shelf==='Book'&&letter?action('book','← Book cover','text-button'):letter?action('back','← Letter archive','text-button'):shelf?action('back','← Reading room','text-button'):'<a href="#home" class="text-button">← Back to your world</a>';
     const html='<div class="our-room"><div class="room-toolbar">'+back+action('signout','Sign out','text-button')+'</div>'+
       (shelf?(shelf==='Garden'?garden():shelf==='Book'?bookView(letter):anthology()):letter?letterView(letter):
@@ -226,7 +221,7 @@ export function createRoom({render, profile, api, announce, openSheet, closeShee
     const button=event.target.closest('[data-room-action]');
     if (!button || button.disabled) return;
     const {roomAction:id,roomValue:value}=button.dataset;
-    const current=data?.letters.find(letter=>letter.day===value);
+    const current=data?.letters.find(letter=>letterKey(letter)===value);
     button.disabled=true;
     try {
       switch (id) {
@@ -280,14 +275,14 @@ export function createRoom({render, profile, api, announce, openSheet, closeShee
         }
         case 'word': {
           const [day,index]=value.split('/');
-          const letter=data.letters.find(item=>item.day===day);
+          const letter=data.letters.find(item=>letterKey(item)===day);
           const word=letter.entry.vocabulary.split('\n').filter(Boolean)[Number(index)];
           openSheet('Little Poetry Garden','<p>'+esc(word)+'</p>'+(data.role==='reader'&&!data.garden.includes(word)?action('learn','Keep this word','primary',value):''));
           break;
         }
         case 'learn': {
           const [day,index]=value.split('/');
-          const word=data.letters.find(item=>item.day===day).entry.vocabulary.split('\n').filter(Boolean)[Number(index)];
+          const word=data.letters.find(item=>letterKey(item)===day).entry.vocabulary.split('\n').filter(Boolean)[Number(index)];
           await mutate('learn',{day,word}); closeSheet(); render(); announce('Word added to your garden.'); break;
         }
         case 'saved-only': savedOnly=!savedOnly; render(); break;
@@ -300,14 +295,7 @@ export function createRoom({render, profile, api, announce, openSheet, closeShee
           openSheet('Remove selection?','<p>Delivered letters stay in the archive.</p><div class="actions">'+action('confirm-remove','Remove selection','primary',value)+'</div>'); break;
         case 'confirm-remove': await mutate('remove',{id:value}); closeSheet(); render(); break;
         case 'publish': await mutate('publish',{}); render(); announce('Today’s letter is available.'); break;
-        case 'listen': {
-          const voice=window.speechSynthesis?.getVoices().find(item=>item.localService&&item.lang.toLowerCase().startsWith('ur'));
-          if (!voice) throw new Error('An on-device Urdu voice is needed for private letters.');
-          const speech=new SpeechSynthesisUtterance(current.entry.urdu);
-          speech.voice=voice; speech.lang=voice.lang; speech.rate=.82;
-          speechSynthesis.cancel(); speechSynthesis.speak(speech);
-          break;
-        }
+        case 'listen': if (current) listenUrdu(current.entry.urdu,{privateLetter:!current.sentAt}); break;
         case 'reaction': await mutate('reaction',{day:value,reaction:!current.reaction}); render(); break;
         case 'keep': await mutate('keep',{day:value,kept:!current.kept}); render(); break;
         case 'catalog': {
@@ -340,7 +328,7 @@ export function createRoom({render, profile, api, announce, openSheet, closeShee
         case 'import':
           openSheet('Import poetry','<form data-room-form="import"><label class="room-field">Format<select name="format" class="field"><option value="text">Plain text · blank line between verses</option><option value="csv">CSV with headers</option><option value="json">JSON array</option><option value="image">Screenshot · online transcription</option></select></label>'+
             '<label class="room-field">Paste poems or data<textarea name="input" class="field" rows="6" dir="auto"></textarea></label><label class="room-field">Or choose a file<input name="file" type="file" accept=".txt,.csv,.json,image/*"></label>'+
-            '<label><input type="checkbox" name="consent"> For screenshots, allow the configured AI provider to read this image</label><div class="actions"><button class="primary">Review import</button></div><p class="muted" role="status"></p></form>'); break;
+            '<label><input type="checkbox" name="consent"> Allow Rowa’s AI Assistant to read this screenshot</label><div class="actions"><button class="primary">Review import</button></div><p class="muted" role="status"></p></form>'); break;
         case 'review-item': {
           const entry=drafts[Number(value)];
           editorSheet({...entry,importIndex:Number(value)});
@@ -390,7 +378,7 @@ export function createRoom({render, profile, api, announce, openSheet, closeShee
         let input=payload.input;
         let format=payload.format;
         if (format==='image') {
-          if (!form.elements.consent.checked) throw new Error('Confirm photo transcription to send this image to the configured AI provider.');
+          if (!form.elements.consent.checked) throw new Error('Confirm photo transcription to send this image to Rowa’s AI Assistant.');
           const response=await api('ocr',{image:await imageData(payload.file)});
           input=response.text; format='text';
         } else if (payload.file.size) {
@@ -414,6 +402,7 @@ export function createRoom({render, profile, api, announce, openSheet, closeShee
       else announce(error.message);
     } finally { if (submit) submit.disabled=false; }
   });
-  return { view, personalHome, refresh, get active() { return Boolean(data); },
+  return { view, personalHome, refresh, sendCouplet: id=>mutate('send-couplet',{id}),
+    hasSentCouplet: id=>Boolean(data?.letters.some(letter=>letter.id==='sent-'+data.day+'-'+id)), get active() { return Boolean(data); },
     get scene() { return [data?.role || (loading?'loading':'signin'),shelf,selected]; } };
 }

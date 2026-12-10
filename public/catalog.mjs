@@ -72,6 +72,26 @@ export const poems = [
     terms:{'گل':'gul'}, aliases:['patta patta buta buta','pata pata','gul hi na jane'],
     source:'https://ebooks.pk/poetry/mir-taqi-mir/patta-patta-buta-buta-haal-hamara-jaane-hai',
     work:'https://maanasa.org/poems/patta-patta-boota'
+  },
+  {
+    id:'ishq-ne-ghalib',type:'shair',title:'Ishq ne Ghalib nikamma kar diya',
+    urdu:'عشق نے غالبؔ نکما کر دیا\nورنہ ہم بھی آدمی تھے کام کے',
+    roman:'Ishq ne Ghalib nikamma kar diya\nWarna hum bhi aadmi the kaam ke',
+    poet:'mirza-ghalib',tags:['Ishq','Zindagi'],terms:{'عشق':'ishq'},
+    meaning:'Love has made me good for nothing, Ghalib. I used to be someone people could count on.',
+    romanMeaning:'Ishq ne mujhe nikamma bana diya, Ghalib. Warna main bhi kisi kaam ka tha.',
+    detail:'Addressing himself by his pen name, Ghalib jokes that love has made him useless. The second line leaves him just enough pride to defend the person he used to be.',
+    source:archive+'couplets/ishq-ne-gaalib-nikammaa-kar-diyaa-mirza-ghalib-couplets'
+  },
+  {
+    id:'sitaron-se-aage',type:'shair',title:'Sitaron se aage jahan aur bhi hain',
+    urdu:'ستاروں سے آگے جہاں اور بھی ہیں\nابھی عشق کے امتحاں اور بھی ہیں',
+    roman:'Sitaron se aage jahan aur bhi hain\nAbhi ishq ke imtihan aur bhi hain',
+    poet:'allama-iqbal',collection:'Bal-e-Jibril',tags:['Ishq','Zindagi','Khudi'],terms:{'عشق':'ishq'},
+    meaning:'Beyond the stars lie other worlds. Love still has more trials ahead.',
+    romanMeaning:'Sitaron ke aage aur bhi duniyaen hain. Ishq ke aur imtihan abhi baqi hain.',
+    detail:'Iqbal uses the distance beyond the stars to describe how much remains to be discovered. In the second line, devotion asks the seeker to keep going beyond what they already know.',
+    source:archive+'couplets/sitaaron-se-aage-jahaan-aur-bhii-hain-allama-iqbal-couplets'
   }
 ];
 export const references = [{
@@ -92,3 +112,10 @@ export const topics = [
 export const catalog = [...words,...poems,...references,...poets];
 poets[0].portrait={path:'/assets/ghalib.webp',credit:'Archival portrait of Ghalib, 1868',source:'https://commons.wikimedia.org/wiki/File:A_print_of_what_apparently_the_only_photo_taken_of_Galib.jpg'};
 export const byId = Object.fromEntries(catalog.map(entry => [entry.id,entry]));
+
+export function letterSelection(entry) {
+  const vocabulary = [...new Set(Object.values(entry.terms || {}))].map(id=>byId[id])
+    .filter(Boolean).map(word=>word.title+' — '+word.meaning).join('\n');
+  return {urdu:entry.urdu,roman:entry.roman,poet:byId[entry.poet]?.title || '',meaning:entry.meaning,
+    romanMeaning:entry.romanMeaning,detail:entry.detail,vocabulary,theme:entry.tags?.[0] || '',source:entry.source || '',work:entry.work || ''};
+}

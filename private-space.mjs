@@ -2,6 +2,7 @@ import { deviceSessions, sessionAge } from './device-sessions.mjs';
 import { postgresStore } from './postgres-store.mjs';
 import { mergeAnthology, similarSources, literaryKinds, letterCategories } from './anthology.mjs';
 import { normalize } from './public/search.mjs';
+import { byId, letterSelection } from './public/catalog.mjs';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -46,7 +47,7 @@ export function nextSelection(state, day, seed = '') {
   return available[0] || null;
 }
 
-export function createPrivateSpace(config, { json, body, rate, RequestError }) {
+export function createPrivateSpace(config, { json, body, rate, requireText, narrate, RequestError }) {
   const credentials = Object.fromEntries(profiles.map(role => {
     const prefix = 'SUKHAN_' + role.toUpperCase();
     const key = config[prefix + '_KEY'];
@@ -133,7 +134,7 @@ export function createPrivateSpace(config, { json, body, rate, RequestError }) {
   function workspace(role, day) {
     return {
       role, name: credentials[role].name, colleague: credentials[role === 'editor' ? 'reader' : 'editor'].name, day,
-      letters: Object.values(state.letters).sort((a,b) => b.day.localeCompare(a.day)).map(({memory,...letter})=>({
+      letters: Object.values(state.letters).sort((a,b) => b.day.localeCompare(a.day) || (b.sentAt || '').localeCompare(a.sentAt || '')).map(({memory,...letter})=>({
         ...letter, ...(role==='reader'?{memory}:{}),
         ...(role==='reader'?{entry:Object.fromEntries(Object.entries(letter.entry).filter(([key])=>key!=='anthologyId'))}:{})
       })),
@@ -189,6 +190,10 @@ export function createPrivateSpace(config, { json, body, rate, RequestError }) {
       return json(res, 200, { signedIn: false });
     }
     if (!role) throw new RequestError(401, 'Enter your access key to open the private room.');
+    if (action === 'listen') {
+      rate(req);
+      return json(res,200,await narrate(requireText(input.text,1400),{privateLetter:input.privateLetter===true,allowPersonal:true}));
+    }
     return serialize(async()=>{
       await connect();
       return change(res,role,action,input);
@@ -196,6 +201,16 @@ export function createPrivateSpace(config, { json, body, rate, RequestError }) {
   }
   async function change(res,role,action,input) {
     const day = today();
+    if (role === 'editor' && action === 'send-couplet') {
+      const poem = Object.hasOwn(byId,input.id) ? byId[input.id] : null;
+      if (poem?.type!=='shair') throw new RequestError(400,'Choose a sourced shair to send.');
+      const id = 'sent-'+day+'-'+poem.id;
+      if (!Object.hasOwn(state.letters,id)) {
+        const entry = validateEntry({...letterSelection(poem),category:'Especially for you'});
+        await save({...state,letters:{...state.letters,[id]:{id,day,entry,sentAt:new Date().toISOString(),page:null,reaction:false,kept:false,replies:[]}}});
+      }
+      return json(res,200,workspace(role,day));
+    }
     if (role === 'editor' && action === 'seed-anthology') {
       let anthology;
       try { anthology=mergeAnthology(state.anthology || {},input.collection); }

@@ -1,5 +1,5 @@
 import { words, poems, poets, references, topics, catalog, byId } from './catalog.mjs';
-import { lookup, normalize, findTopic } from './search.mjs';
+import { lookup, normalize, findTopic, versesContaining } from './search.mjs';
 import { icon } from './icons.mjs';
 import { load, persist, storageKey, record, saveEntry, removeSaved } from './storage.mjs';
 import { openCard } from './card.mjs';
@@ -13,7 +13,7 @@ let state=load(localStorage);
 let page='home', active=null, pending=false, noMatch=null, approximate=false, depth=state.settings.depth;
 let queryText='', topic='', libraryFilter='recent', collectionId='', librarySearch='', order='new';
 let requestId=0, toastTimer, aiAvailable=false, aiProvider=null, providerVoice=false, recognition, installPrompt;
-let recording, sheetRequest, scene, sceneAnimation, photoURL, statusRequest;
+let recording, sheetRequest, scene, sceneAnimation, photoURL, playbackURL, statusRequest;
 let lookupNotice='', onlineExplanation=null;
 let followup='', followupQuestion='';
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
@@ -25,6 +25,9 @@ const dailyWord=dailyWords[day%dailyWords.length];
 const dailyPoet=poets[day%poets.length];
 const nav=[['home','Home'],['discover','Discover'],['our-sukhan','Our Sukhan'],['library','Library'],['settings','Settings']];
 const labels={word:'Word',shair:'Shair',ghazal:'Ghazal',poet:'Poet',question:'Literary question'};
+const assistantName='Rowa’s AI Assistant';
+const askAssistant='Ask '+assistantName;
+const assistantThinking=assistantName+' is thinking…';
 const escape=value=>String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const ur=(value,cls='')=>'<span dir="rtl" lang="ur" class="ur '+cls+'">'+escape(value)+'</span>';
 const btn=(action,label,look='outline',symbol='',value='')=>'<button type="button" class="'+look+'" data-action="'+action+'" data-value="'+escape(value)+'">'+(symbol?icon(symbol,17):'')+escape(label)+'</button>';
@@ -37,7 +40,7 @@ const hint=(title,message)=>'<div class="empty"><strong>'+escape(title)+'</stron
 const heading=(title,message='')=>'<div class="page-head"><h1>'+escape(title)+'</h1>'+(message?'<p>'+escape(message)+'</p>':'')+'</div>';
 
 const room=createRoom({
-  render:()=>{ if (page==='our-sukhan' || page==='home' && document.activeElement?.id!=='query') render(); },
+  render:()=>{ if (page==='our-sukhan' || ['home','results'].includes(page) && document.activeElement?.id!=='query') render(); },
   profile: nextRole=>{
     if (role===nextRole) return;
     role=nextRole;
@@ -49,7 +52,7 @@ const room=createRoom({
     if(active && !Object.hasOwn(byId,active.id)) active=null;
     theme();
   },
-  api, announce, openSheet:showSheet, closeSheet, imageData, navigateToHome:navigate,
+  api, announce, openSheet:showSheet, closeSheet, imageData, navigateToHome:navigate, listenUrdu,
   catalogCandidates:()=>[...new Map([...Object.values(state.saved),...recentRows().map(([,entry])=>entry)].map(row=>row.entry)
     .concat(poems).filter(entry=>entry.type==='shair').map(entry=>[entry.id,entry])).values()]
 });
@@ -86,9 +89,9 @@ function searchForm(examples=false) {
   return '<div class="search-wrap"><form class="search-form" id="search-form" role="search">'+icon('search',21)+
     '<input id="query" name="query" type="search" dir="auto" autocomplete="off" maxlength="500" required aria-label="Search a word, a shair, or a feeling" placeholder="Search poetry…" value="'+escape(page==='results'?queryText:'')+'">'+
     mini('voice','Dictate in Urdu','mic')+mini('image','Search a photo','image')+
-    '<button type="submit" class="primary" aria-label="Search with AI" aria-describedby="search-privacy"><span>Search</span>'+icon('arrow',16)+'</button></form>'+
-    '<div class="search-scope"><span id="search-privacy">Search sends your query for an AI explanation.</span>'+btn('catalog-search','Catalog only','text-button')+'</div>'+
-    '<div class="examples">'+btn('ask-ai','Ask AI','chip ai-trigger','spark')+
+    '<button type="submit" class="primary" aria-label="Search with '+assistantName+'" aria-describedby="search-privacy"><span>Search</span>'+icon('arrow',16)+'</button></form>'+
+    '<div class="search-scope"><span id="search-privacy">Search with '+assistantName+'.</span>'+btn('catalog-search','Catalog only','text-button')+'</div>'+
+    '<div class="examples">'+btn('ask-ai',askAssistant,'chip ai-trigger','spark')+
     (examples?'<span>Try</span>'+[['Hijr','Hijr'],['Gawara','Gawara'],['Dil-e-nadaan…','Dil e nadan tujhe hua kya hai']].map(([title,query])=>btn('search',title,'chip','',query)).join('')+btn('paste','Paste','chip','copy'):'')+'</div></div>';
 }
 function poetryCard(entry) {
@@ -158,6 +161,21 @@ function related(entry,entries) {
   const items=entries.filter(item=>item.id!==entry.id).slice(0,5);
   return items.length?'<section class="result"><h2>Related reading</h2><div class="entry-list">'+items.map(item=>entryRow(item)).join('')+'</div></section>':'';
 }
+function sendAsLetter(entry) {
+  if (role!=='editor' || entry.type!=='shair' || !Object.hasOwn(byId,entry.id)) return '';
+  return room.hasSentCouplet(entry.id)?'<span class="letter-sent" tabindex="-1" data-letter="'+escape(entry.id)+'">Sent to Roha today</span>':btn('send-couplet','Send as a letter to Roha','outline quick-letter','our-sukhan',entry.id);
+}
+function versesForWord(word) {
+  if (!word || word.length>64 || normalize(word).split(' ').length>4) return '';
+  const matches=versesContaining(word);
+  return '<details class="result verse-examples"><summary>Shairs containing '+( /\p{Script=Arabic}/u.test(word)?ur(word):escape(word))+'</summary>'+
+    (matches.length?'<div class="entry-list">'+matches.map(verse=>{
+      const description=verse.type==='ghazal'?'Ghazal excerpt':byId[verse.poet]?.title;
+      return '<div class="verse-example">'+entryRow(verse,description)+'<div class="actions">'+
+        btn('speak','Listen in Urdu','text-button','sound',verse.id)+sendAsLetter(verse)+'</div></div>';
+    }).join('')+'</div>':'<p>No matching verse in Sukhan yet.</p>')+
+    '<a class="outline" href="https://www.rekhta.org/search/couplet?q='+encodeURIComponent(word)+'" target="_blank" rel="noopener noreferrer">Find more on Rekhta ↗</a></details>';
+}
 function depthPanel(entry,explanation=null) {
   const plain=state.settings.language==='roman' && entry.romanMeaning ? entry.romanMeaning : entry.meaning;
   const texts={quick:plain,detailed:entry.detail || plain,deep:entry.deep || entry.detail || plain};
@@ -167,7 +185,7 @@ function depthPanel(entry,explanation=null) {
     texts.deep=explanation.deep || texts.detailed;
   }
   const romanMeaning=explanation?.romanMeaning || entry.romanMeaning;
-  return '<section class="result interpretation"><h2>'+(explanation || entry.generated?'AI explanation':entry.type==='word'?'Meaning and usage':'Interpretation')+'</h2><div class="tabs" aria-label="Explanation depth">'+
+  return '<section class="result interpretation"><h2>'+(explanation || entry.generated?assistantName:entry.type==='word'?'Meaning and usage':'Interpretation')+'</h2><div class="tabs" aria-label="Explanation depth">'+
     [['quick','Quick Meaning'],['detailed','Detailed Meaning'],['deep','Deep Interpretation']].map(([id,label])=>'<button class="chip" type="button" aria-pressed="'+(depth===id)+'" data-action="depth" data-value="'+id+'">'+label+'</button>').join('')+
     '</div><p class="meaning-copy">'+escape(texts[depth])+'</p>'+
     (romanMeaning?extended(state.settings.language==='roman'?'English meaning':'Roman Urdu meaning',state.settings.language==='roman'?(explanation?.meaning || entry.meaning):romanMeaning):'')+
@@ -182,11 +200,12 @@ function resultEntry(entry) {
   const poet=byId[entry.poet];
   const saved=state.saved[entry.id];
   const context=catalog.filter(item=>entry.type==='word'?
-    (entry.related || []).includes(item.id)||(item.terms && Object.values(item.terms).includes(entry.id)):
+    (entry.related || []).includes(item.id):
     entry.type==='poet'?item.poet===entry.id||item.type==='poet'&&item.tags.some(tag=>entry.tags.includes(tag)):
     item.type==='shair'&&item.tags.some(tag=>entry.tags.includes(tag)));
   const tools=
-    '<div class="actions">'+(entry.type==='word'?btn('speak','Pronounce','outline','sound',entry.id):'')+
+    '<div class="actions">'+(entry.urdu && (entry.type==='word' || isPoetry)?btn('speak',isPoetry?'Listen in Urdu':'Pronounce','outline','sound',entry.id):'')+
+    sendAsLetter(entry)+
     (isPoetry?btn('copy-urdu','Copy Urdu','outline','copy',entry.id)+btn('copy-roman','Copy Roman Urdu','outline','copy',entry.id):'')+
     (entry.type==='shair'?btn('share','Make a poetry card','outline','share',entry.id):'')+
     (Object.hasOwn(byId,entry.id)?btn('copy-entry-link','Copy entry link','outline','copy',entry.id):'')+
@@ -198,20 +217,22 @@ function resultEntry(entry) {
     '<h1>'+escape(entry.title)+'</h1>'+(entry.urdu?'<div class="big-urdu">'+ur(entry.urdu)+'</div>':''))+
     (poet?'<div class="actions" style="justify-content:center">'+btn('entry',poet.title,'text-button','diagonal',poet.id)+'</div>':'')+
     (isPoetry&&state.settings.roman?'<p class="roman" lang="ur-Latn">'+escape(entry.roman)+'</p>':'')+
-    '<div class="meta">'+[entry.dates,entry.origin,entry.collection,entry.generated?'AI-generated explanation':isPoetry?'Sourced attribution':'',approximate?'Closest catalog match':''].filter(Boolean).map(value=>'<span>'+escape(value)+'</span>').join(' · ')+
+    '<div class="meta">'+[entry.dates,entry.origin,entry.collection,isPoetry?'Sourced attribution':'',approximate?'Closest catalog match':''].filter(Boolean).map(value=>'<span>'+escape(value)+'</span>').join(' · ')+
     (entry.source?source(entry.source,'Source reference'):'')+'</div>'+
     (entry.type==='poet'?(entry.portrait?'<figure class="portrait"><img src="'+entry.portrait.path+'" alt="'+escape(entry.portrait.credit)+'" width="294" height="454"><figcaption>'+source(entry.portrait.source,'Portrait credit')+'</figcaption></figure>':'')+'<p>'+escape(entry.meaning)+'</p><p>'+escape(entry.detail)+'</p><h3>Published collections</h3><p>'+escape(entry.books.join(' · '))+'</p>'+source(entry.source+'/ghazals','Browse the poet’s ghazals'):'')+
     (isPoetry?'':tools)+'</article>'+(entry.type!=='poet' || onlineExplanation?depthPanel(entry,onlineExplanation):'')+
+    (entry.type==='word'?versesForWord(entry.urdu || entry.title):'')+
     (isPoetry?'<div class="result edition-tools">'+tools+'</div>':'')+
-    (isPoetry&&aiAvailable?'<section class="result"><h2>Ask about this verse</h2><p class="muted">Your question is sent to '+providerName()+'.</p><form id="followup-form" class="form-line">'+
-    '<input class="field" name="question" aria-label="Follow-up question" placeholder="What is the poet referring to here?" required maxlength="450" value="'+escape(followupQuestion)+'"><button class="primary">Ask</button></form>'+
+    (isPoetry&&aiAvailable?'<section class="result"><h2>Ask about this verse</h2><form id="followup-form" class="form-line verse-question">'+
+    '<input class="field" name="question" aria-label="Follow-up question" placeholder="What is the poet referring to here?" required maxlength="450" value="'+escape(followupQuestion)+'"><button class="primary">'+askAssistant+'</button></form>'+
     '<p id="followup-answer" aria-live="polite">'+escape(followup)+'</p></section>':'')+related(entry,context)+'</div>';
 }
 function results() {
-  if (pending) return searchForm()+'<div class="reading result"><p class="request-status" role="status" data-pending="true">Asking '+providerName()+' about '+escape(queryText)+'…</p><div aria-hidden="true"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div></div>';
+  if (pending) return searchForm()+'<div class="reading result"><p class="request-status" role="status" data-pending="true">'+assistantThinking+'</p><div aria-hidden="true"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div></div>';
   if (active) return searchForm()+resultEntry(active);
   return searchForm()+'<div class="reading">'+hint('No confident match',noMatch?.error || 'Sukhan couldn’t find a reliable meaning for “'+queryText+'”. Try another spelling or add a line for context.')+
-    (noMatch?.matches?.length?'<section class="result" style="margin-top:15px"><h2>Possible matches</h2><div class="entry-list">'+noMatch.matches.map(entry=>entryRow(entry)).join('')+'</div></section>':'')+'</div>';
+    (noMatch?.matches?.length?'<section class="result" style="margin-top:15px"><h2>Possible matches</h2><div class="entry-list">'+noMatch.matches.map(entry=>entryRow(entry)).join('')+'</div></section>':'')+
+    (/\p{Script=Arabic}/u.test(queryText)?versesForWord(queryText):'')+'</div>';
 }
 function library() {
   const collection=state.collections[collectionId];
@@ -262,7 +283,7 @@ function settings() {
     '<section class="result preference-panel"><h2>Privacy & data</h2>'+
     setting('history','Search history','Store resolved searches on this device.')+
     setting('personal','Personal recommendations','Use themes and poets from this device to suggest reading.')+
-    setting('online','Use AI for shortcut links','Allow links and shortcuts that open with a query to send it to the AI provider automatically.')+
+    setting('online','Use '+assistantName+' for shortcut links','Allow links and shortcuts that open with a query to send it to the assistant automatically.')+
     '<p class="muted">'+escape(aiAvailable?privacyNote():'Your browser or keyboard may process dictation online through its speech service.')+'</p>'+
     '<div class="actions">'+btn('export-json','Export JSON','outline','share')+btn('export-text','Export text','outline','share')+btn('clear-history','Clear history','outline','trash')+'</div></section>'+
     '<section class="result preference-panel"><h2>Ask Sukhan</h2><p>Add Sukhan to your home screen for quick access. On iPhone, use Safari’s Share menu and choose Add to Home Screen. Create an Ask Sukhan shortcut using Ask for Input or Dictate Text, URL Encode, and Open URLs.</p>'+
@@ -353,7 +374,7 @@ async function runSearch(raw,online=true) {
     const entry=result.entry || result.offline && fallback;
     const error=result.offline?'Online search is unavailable on this deployment.':'';
     if (entry) return showEntry(entry,query,result.approximate,{explanation:result.explanation,
-      notice:error?error+' Showing the available entry.':result.explanation || entry.generated?'':'AI couldn’t add an explanation. Showing the catalog entry.'});
+      notice:error?error+' Showing the available entry.':result.explanation || entry.generated?'':assistantName+' couldn’t add an explanation. Showing the catalog entry.'});
     noMatch={...result,error};
   } catch (error) {
     if (id!==requestId) return;
@@ -366,6 +387,7 @@ async function runSearch(raw,online=true) {
 function showSheet(title,html) {
   sheetRequest?.abort();
   releasePhoto();
+  releasePlayback();
   const wasOpen=dialog.open;
   dialog.innerHTML='<div class="sheet-head"><h2 id="sheet-title" tabindex="-1">'+escape(title)+'</h2>'+mini('close','Close dialog','close')+'</div>'+html;
   if (!wasOpen) dialog.showModal();
@@ -408,16 +430,45 @@ async function copy(text) {
   try { await navigator.clipboard.writeText(text); announce('Copied to clipboard'); }
   catch { showSheet('Copy text','<textarea class="field" rows="4" readonly>'+escape(text)+'</textarea>'); dialog.querySelector('textarea').select(); }
 }
-function speech(entry) {
-  if (!entry || !('speechSynthesis' in window)) return announce('Pronunciation audio is unavailable in this browser.');
-  const voice=speechSynthesis.getVoices().find(item=>item.lang.toLowerCase().startsWith('ur'));
-  if (!voice) return showSheet('Pronunciation','<p>'+escape(entry.pronunciation)+'</p><p class="muted">Install an Urdu voice on your device to hear it aloud.</p>');
-  const utterance=new SpeechSynthesisUtterance(entry.urdu);
+function releasePlayback() {
+  if (!playbackURL) return;
+  dialog.querySelector('audio')?.pause();
+  URL.revokeObjectURL(playbackURL);
+  playbackURL=undefined;
+}
+function deviceVoice(text) {
+  const voice=window.speechSynthesis?.getVoices().find(item=>item.localService && /^ur(?:-|$)/i.test(item.lang));
+  if (!voice) return announce('There’s no offline Urdu voice installed on this device.');
+  const utterance=new SpeechSynthesisUtterance(text);
   utterance.voice=voice;
   utterance.lang=voice.lang;
   utterance.rate=0.82;
   speechSynthesis.cancel();
   speechSynthesis.speak(utterance);
+}
+function listenUrdu(text,{privateLetter=false,pronunciation=''}={}) {
+  if (!text?.trim()) return;
+  const online=navigator.onLine!==false;
+  showSheet('Listen in Urdu','<form id="listen-form" class="assistant-form" data-private="'+privateLetter+'">'+
+    '<p lang="ur" dir="rtl" class="ur narration-text">'+escape(text)+'</p><input type="hidden" name="text" value="'+escape(text)+'">'+
+    (pronunciation?'<p class="muted">'+escape(pronunciation)+'</p>':'')+
+    (privateLetter && online?'<p class="muted assistant-privacy">Online playback sends only this verse to our speech provider. '+escape(privacyNote())+'</p>':'')+
+    '<div class="actions">'+(online?'<button type="submit" class="primary">Prepare audio</button>':'')+
+    btn('listen-device','Use device voice','outline','sound',text)+'</div><p class="request-status" role="status"></p></form>');
+  if (online && !privateLetter) prepareAudio(dialog.querySelector('#listen-form'));
+}
+function prepareAudio(form) {
+  sheetTask(form,'Preparing Urdu audio…',signal=>api(role?'private/listen':'listen',{
+    text:form.elements.text.value,privateLetter:form.dataset.private==='true'
+  },signal),result=>{
+    const bytes=Uint8Array.from(atob(result.audio),char=>char.charCodeAt(0));
+    showSheet('Listen in Urdu','<div class="narration-player"><p class="muted">'+(result.personal?'Waleed’s voice · AI-generated narration':'AI-generated Urdu narration')+'</p>'+
+      '<audio controls aria-label="Urdu narration"></audio></div>'+btn('close','Done','primary'));
+    const audio=dialog.querySelector('audio');
+    playbackURL=URL.createObjectURL(new Blob([bytes],{type:'audio/wav'}));
+    audio.src=playbackURL;
+    audio.play().catch(()=>{});
+  });
 }
 function putQuery(value) {
   const input=document.querySelector('#query');
@@ -425,29 +476,26 @@ function putQuery(value) {
   input.value=value.slice(0,500);
   input.focus();
 }
-function providerName() {
-  return aiProvider==='gemini'?'Google Gemini':aiProvider==='openai'?'OpenAI':'the AI provider';
-}
 function privacyNote() {
-  return aiProvider==='gemini'?'Google may use requests sent through Gemini’s free tier to improve its products. Share only what you’re comfortable sending.':
-    'The selected text or media goes to '+providerName()+' for processing. Share only what you’re comfortable sending.';
+  return aiProvider==='gemini'?'Google, our processing provider, may use free-tier requests to improve its products. Share only what you’re comfortable sending.':
+    'The assistant’s processing provider receives the selected text or media. Share only what you’re comfortable sending.';
 }
 function askSheet(question=document.querySelector('#query')?.value || '') {
   refreshAiCapabilities();
-  showSheet('Ask AI','<form id="ask-form" class="assistant-form"><label for="ai-question">What would you like to ask?</label>'+
+  showSheet(askAssistant,'<form id="ask-form" class="assistant-form"><label for="ai-question">What would you like to ask?</label>'+
     '<textarea class="field" id="ai-question" name="question" dir="auto" rows="3" maxlength="500" required placeholder="Why do Urdu poets write about the moon?">'+escape(question)+'</textarea>'+
-    '<p class="muted assistant-privacy">'+escape(privacyNote())+'</p><button class="primary">'+(aiProvider?'Ask '+providerName():'Send question')+'</button>'+
+    '<p class="muted assistant-privacy">'+escape(privacyNote())+'</p><button class="primary">'+askAssistant+'</button>'+
     '<p class="request-status" role="status"></p></form>');
 }
 function showAnswer(text) {
-  showSheet('AI response','<article class="assistant-answer"><p class="kicker">'+icon('spark',15)+' '+providerName()+'</p><p dir="auto">'+escape(text)+'</p></article>'+btn('close','Done','primary'));
+  showSheet(assistantName,'<article class="assistant-answer"><p dir="auto">'+escape(text)+'</p></article>'+btn('close','Done','primary'));
 }
 function reviewTranscript(text,origin) {
   showSheet('Review the transcription','<form id="review-form" class="assistant-form"><label for="transcript">Check the '+origin+' transcript before using it.</label>'+
     '<textarea id="transcript" class="field" dir="auto" name="query" rows="5" maxlength="500" required>'+escape(text.slice(0,500))+'</textarea>'+
     (text.length>500?'<p class="muted">Showing the first 500 characters. You can edit the excerpt below.</p>':'')+
     '<div class="actions"><button class="primary" value="search">Search transcription</button>'+
-    (aiAvailable?'<button class="outline" value="ask">Ask AI</button>':'')+'</div></form>');
+    (aiAvailable?'<button class="outline" value="ask">'+askAssistant+'</button>':'')+'</div></form>');
 }
 async function sheetTask(form,message,task,done) {
   if (sheetRequest && !sheetRequest.signal.aborted) return;
@@ -481,7 +529,7 @@ async function beginVoice() {
   const canRecord=providerVoice && window.MediaRecorder && navigator.mediaDevices?.getUserMedia;
   if (!canRecord && !Recognition) return showSheet('Dictate in Urdu','<p>Use your keyboard’s microphone and choose Urdu, if your device supports it.</p>'+btn('focus-query','Back to search','primary'));
   showSheet('Dictate in Urdu',canRecord?'<p>Record up to 25 seconds and review the transcript before searching or asking a question.</p>'+
-    '<p class="muted assistant-privacy">Your recording is sent to '+providerName()+'. '+escape(privacyNote())+'</p><div class="actions">'+
+    '<p class="muted assistant-privacy">'+escape(privacyNote())+'</p><div class="actions">'+
     btn('record-voice','Record audio','primary','mic')+btn(Recognition?'start-voice':'focus-query',Recognition?'Use browser dictation':'Use keyboard dictation')+'</div>':
     '<p>Your browser’s speech service may process dictation online. You can edit the transcript before searching.</p>'+btn('start-voice','Start listening','primary','mic'));
 }
@@ -534,7 +582,7 @@ async function recordVoice() {
       const type=(recorder.mimeType || chunks[0]?.type || '').split(';')[0];
       const clip=new Blob(chunks,{type:type==='audio/mp4'?'audio/m4a':type});
       showSheet('Dictate in Urdu','<div id="recording-status"><p class="request-status" role="status"></p>'+btn('voice','Record again')+'</div>');
-      sheetTask(dialog.querySelector('#recording-status'),'Transcribing your recording…',async signal=>{
+      sheetTask(dialog.querySelector('#recording-status'),assistantName+' is transcribing…',async signal=>{
         if (!clip.size || !clip.type) throw new Error('No supported audio was recorded. Try browser or keyboard dictation.');
         if (clip.size>2_200_000) throw new Error('This recording is too large. Try a shorter clip.');
         const audio=await new Promise((resolve,reject)=>{
@@ -624,6 +672,7 @@ function endSheetActivity() {
   }
   sheetRequest?.abort();
   releasePhoto();
+  releasePlayback();
 }
 dialog.addEventListener('cancel',endSheetActivity);
 dialog.addEventListener('close',()=>{
@@ -674,7 +723,22 @@ document.addEventListener('click',async event=>{
       catch { document.querySelector('#query').focus(); announce('Paste into the search field using your keyboard.'); }
       break;
     case 'close': closeSheet(); break;
-    case 'speak': speech(entry); break;
+    case 'speak': if (entry) listenUrdu(entry.urdu,{pronunciation:entry.pronunciation}); break;
+    case 'listen-device': deviceVoice(value); break;
+    case 'send-couplet': {
+      if (role!=='editor' || !entry || control.disabled) break;
+      control.disabled=true;
+      try {
+        await room.sendCouplet(value);
+        if (control.isConnected) {
+          control.outerHTML=sendAsLetter(entry);
+          main.querySelector('[data-letter="'+CSS.escape(value)+'"]')?.focus({preventScroll:true});
+        }
+        announce('Letter sent to Roha.');
+      } catch (error) { announce(error.message); }
+      finally { control.disabled=false; }
+      break;
+    }
     case 'copy-urdu': if(entry) await copy(entry.urdu); break;
     case 'copy-roman': if(entry) await copy(entry.roman); break;
     case 'share': if(entry) openCard(dialog,entry,byId[entry.poet]?.title,showSheet,announce); break;
@@ -758,6 +822,7 @@ document.addEventListener('submit',async event=>{
   event.preventDefault();
   const data=new FormData(form);
   if (form.id==='search-form') runSearch(data.get('query'));
+  if (form.id==='listen-form') prepareAudio(form);
   if (form.id==='library-filter-form') {
     librarySearch=data.get('text'); order=data.get('order'); render();
   }
@@ -790,21 +855,21 @@ document.addEventListener('submit',async event=>{
     const button=form.querySelector('button');
     button.disabled=true;
     answer.dataset.pending='true';
-    answer.textContent='Reading the verse…';
+    answer.textContent=assistantThinking;
     try {
       const result=await api('followup',{id:active.id,question:followupQuestion,language:state.settings.language});
-      if(id===requestId) followup='AI interpretation · '+result.text;
+      if(id===requestId) followup=assistantName+' · '+result.text;
     } catch(error) { if(id===requestId) followup=error.message; }
     if(id===requestId) { answer.textContent=followup; button.disabled=false; delete answer.dataset.pending; }
   }
-  if (form.id==='ask-form') sheetTask(form,'Waiting for '+providerName()+'…',signal=>
+  if (form.id==='ask-form') sheetTask(form,assistantThinking,signal=>
     api('ask',{question:data.get('question'),language:state.settings.language,online:true},signal),result=>{
       if (!result.text.trim()) throw new Error('No answer came back. Try rephrasing the question.');
       showAnswer(result.text);
     });
   if (form.id==='image-form') {
     const question=data.get('question')?.trim();
-    sheetTask(form,question?'Looking at your photo…':'Reading the text in your photo…',async signal=>{
+    sheetTask(form,question?assistantThinking:assistantName+' is reading your photo…',async signal=>{
       const image=await imageData(data.get('camera')?.size?data.get('camera'):data.get('gallery'));
       if (signal.aborted) return;
       return api('ocr',{image,question,language:state.settings.language},signal);

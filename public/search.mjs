@@ -1,4 +1,4 @@
-import { catalog, topics } from './catalog.mjs';
+import { catalog, poems, references, topics } from './catalog.mjs';
 
 export function normalize(value) {
   return value.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase()
@@ -63,4 +63,11 @@ export function lookup(value) {
 export function findTopic(value) {
   const query=normalize(value).replace(/^(?:show me |find )?(?:poetry|poems|verses|ashaar|shayari) (?:about|on|for) /,'');
   return topics.find(topic=>topic.some(term=>normalize(term)===query));
+}
+
+export function versesContaining(word) {
+  const query=normalize(word);
+  if (!query) return [];
+  const script=/\p{Script=Arabic}/u.test(query)?'urdu':'roman';
+  return [...poems,...references].filter(verse=>(' '+normalize(verse[script])+' ').includes(' '+query+' '));
 }

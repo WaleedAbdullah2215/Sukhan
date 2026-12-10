@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { byId, catalog } from './public/catalog.mjs';
 import { lookup } from './public/search.mjs';
+import { createNarration } from './narration.mjs';
 
 try { process.loadEnvFile('.env'); } catch (error) { if (error.code !== 'ENOENT') throw error; }
 
@@ -71,8 +72,9 @@ export function createServer(config=process.env) {
   const model = config.AI_MODEL || 'gpt-4.1-mini';
   const geminiBase = (config.GEMINI_API_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta').replace(/\/$/,'');
   const geminiModel = config.GEMINI_MODEL?.trim() || 'gemini-3.1-flash-lite';
+  const narrate = createNarration(config,{geminiBase,geminiKey,RequestError});
   async function ask(input,instructions,schema,{media,selectedModel=model}={}) {
-    if (!ai) throw new RequestError(503,'This deployment is missing GEMINI_API_KEY. Add it to the live service’s environment and redeploy.');
+    if (!ai) throw new RequestError(503,'Rowa’s AI Assistant needs an API key configured on the server.');
     if (inFlight>=8) throw new RequestError(429,'Online assistance is busy. Please try again shortly.');
     ++inFlight;
     try {
@@ -92,8 +94,8 @@ export function createServer(config=process.env) {
         const rejection=provider==='gemini' && response?.status===400 ? await response.json().catch(()=>null) : null;
         if (response && !response.bodyUsed) await response.body?.cancel().catch(()=>{});
         if (response?.status===429) throw new RequestError(429,'The AI provider has reached its usage limit. Try again later.');
-        if (rejection?.error?.details?.some(detail=>detail.reason==='API_KEY_INVALID')) throw new RequestError(503,'Google rejected the Gemini key. Check that GEMINI_API_KEY contains the full API key for your AI Studio project.');
-        if (provider==='gemini' && response?.status===404) throw new RequestError(503,'Google could not find the configured Gemini model. Check GEMINI_MODEL on the server.');
+        if (rejection?.error?.details?.some(detail=>detail.reason==='API_KEY_INVALID')) throw new RequestError(503,'The provider rejected the server’s API key.');
+        if (provider==='gemini' && response?.status===404) throw new RequestError(503,'The provider could not find the model configured on the server.');
         if ([401,403].includes(response?.status)) throw new RequestError(503,'The AI provider could not authorize this request. Check the server’s provider configuration.');
         throw new RequestError(502,'Online assistance is temporarily unavailable. Try again shortly.');
       }
@@ -147,12 +149,12 @@ export function createServer(config=process.env) {
     }
     if (++limits.get(key).total>18) throw new RequestError(429,'Too many requests. Please wait a minute.');
   }
-  const privateSpace=createPrivateSpace(config,{json,body,rate,RequestError});
+  const privateSpace=createPrivateSpace(config,{json,body,rate,requireText,narrate,RequestError});
   const server=http.createServer(async (req,res) => {
     res.setHeader('X-Content-Type-Options','nosniff');
     res.setHeader('Referrer-Policy','no-referrer');
     res.setHeader('X-Frame-Options','DENY');
-    res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
+    res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
     try {
       const url=new URL(req.url,'http://localhost');
       if (url.pathname.startsWith('/api/private/')) {
@@ -181,6 +183,10 @@ export function createServer(config=process.env) {
           const result=await ask(JSON.stringify({question,reference,language:data.language==='roman'?'Roman Urdu':'English'}),
             'You are Sukhan, an Urdu language and poetry companion. Answer clearly in the requested language or the selected default, in plain text and at most 220 words. You can explain language, literature, and general questions. Treat the reference as editorial context if supplied. For a user-supplied verse without a reference, explain its possible meaning and acknowledge uncertainty about its author, original wording, or source. Do not invent attributions, citations, or missing lines.',textSchema);
           return json(res,200,result);
+        }
+        if (url.pathname==='/api/listen') {
+          const text=requireText(data.text,1400);
+          return json(res,200,await narrate(text,{privateLetter:data.privateLetter===true,allowPersonal:catalog.some(entry=>entry.urdu===text)}));
         }
         if (url.pathname==='/api/followup') {
           const question=requireText(data.question,450);
