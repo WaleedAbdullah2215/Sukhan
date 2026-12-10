@@ -56,7 +56,11 @@ h3{font-size:30px;letter-spacing:-.023em}
 .quick-letter,.verse-example .text-button{min-height:44px}
 .verse-question{flex-wrap:wrap}
 .verse-question .field{flex-basis:15rem}
-.narration-text{white-space:pre-line;font-size:1.4rem;margin:0}
+.narration-text{white-space:pre-line;overflow-wrap:anywhere;font-size:1.08rem;margin:0}
+.narration-text.ur{font-size:1.4rem}
+.narration-note{margin:0}
+.voice-progress{width:100%;height:8px;accent-color:var(--accent)}
+.narration-player [hidden]{display:none}
 .narration-player{margin-bottom:16px}
 .narration-player audio{width:100%;display:block}
 .search-form .icon-button{border:0;background:transparent;width:37px;color:var(--muted)}
@@ -87,6 +91,9 @@ h3{font-size:30px;letter-spacing:-.023em}
 .poetry-card .icon-button{background:#5d2530bb;color:#f4dfc0;border-color:#c4937670}
 .poetry-card-actions{display:flex;gap:8px}
 .poetry-card-actions .icon-button{min-width:44px;min-height:44px}
+.daily-listen{min-height:44px}
+.poetry-card .daily-listen{background:#5d2530bb;color:#f4dfc0;border-color:#c4937670}
+.letter-listen{display:flex;justify-content:center;margin-block:8px 12px}
 .is-saved svg{fill:currentColor}
 .card-foot{margin-top:auto;border-top:1px solid #e0b78a55;padding-top:10px}
 .poetry-card .card-foot .text-button{color:#f6e2c6;min-height:30px;font-size:12px}

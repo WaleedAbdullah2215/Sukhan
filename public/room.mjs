@@ -51,7 +51,7 @@ function readDrafts(input, format) {
   });
 }
 
-export function createRoom({render, profile, api, announce, openSheet, closeSheet, imageData, catalogCandidates, navigateToHome, listenUrdu}) {
+export function createRoom({render, profile, api, announce, openSheet, closeSheet, imageData, catalogCandidates, navigateToHome, listenText}) {
   let data=null, loading=true, draft=null, drafts=[], selected='', savedOnly=false, message='', generation=0, shelf='', search='', shelfKind='All types', animated=false;
   function update(value) {
     const changed=data?.role!==value?.role;
@@ -104,10 +104,12 @@ export function createRoom({render, profile, api, announce, openSheet, closeShee
     const poet=Object.values(byId).find(item=>item.type==='poet'&&item.title===entry.poet);
     return '<article tabindex="-1" class="letter-page'+(animated&&!preview?' letter-reveal':'')+'"><header class="letter-mast"><span class="kicker">'+(preview?'Selection preview':esc(entry.category || 'From my favorites'))+'</span><span>'+esc(dateLabel(letter.day))+'</span></header>'+
       '<div class="letter-flower" aria-hidden="true"><span>✿</span></div><p class="verse ur" dir="rtl" lang="ur">'+esc(entry.urdu)+'</p>'+
+      (preview?'':'<div class="letter-listen">'+action('listen','Listen to the shair','outline',key)+'</div>')+
       '<p class="letter-credit">'+(entry.poet?esc(entry.poet)+(entry.source?'':' · attribution unverified'):'Unknown author')+
       (supportedSource(entry.source)?' · <a class="source" href="'+esc(entry.source)+'" target="_blank" rel="noopener noreferrer">Source ↗</a>':'')+'</p>'+
       (entry.roman?'<p class="letter-roman">'+esc(entry.roman)+'</p>':'')+
-      '<section><h3>What it means</h3><p>'+esc(entry.meaning)+'</p></section>'+
+      '<section><h3>What it means</h3><p>'+esc(entry.meaning)+'</p>'+
+        (preview?'':action('listen-meaning','Listen to the meaning','text-button',key))+'</section>'+
       (entry.romanMeaning?'<details><summary>Simple Roman Urdu</summary><p>'+esc(entry.romanMeaning)+'</p></details>':'')+
       (entry.lines?'<details><summary>Line by line</summary><p>'+esc(entry.lines)+'</p></details>':'')+
       (entry.detail?'<details><summary>The feeling behind it</summary><p>'+esc(entry.detail)+'</p></details>':'')+
@@ -116,12 +118,12 @@ export function createRoom({render, profile, api, announce, openSheet, closeShee
         return preview?'<p>'+esc(word)+'</p>':action('word',name+(data.garden.includes(word)?' · learned':''),'chip',key+'/'+index);
       }).join('')+'</div></details>':'')+
       (supportedSource(entry.work)?'<p class="longer-work"><a class="source" href="'+esc(entry.work)+'" rel="noopener noreferrer" target="_blank">There is more to this story…</a></p>':'')+
-      (entry.note?'<aside class="letter-note"><span class="kicker">A NOTE FROM '+esc(data.role==='editor'?data.name:data.colleague)+'</span><p>'+esc(entry.note)+'</p></aside>':'')+
+      (entry.note?'<aside class="letter-note"><span class="kicker">A NOTE FROM '+esc(data.role==='editor'?data.name:data.colleague)+'</span><p>'+esc(entry.note)+'</p>'+
+        (preview?'':action('listen-note','Listen to the note','text-button',key))+'</aside>':'')+
       (preview?'':(data.role==='editor'&&letter.reaction?'<p class="muted">♥ '+esc(data.colleague)+' reacted to this letter.</p>':'')+'<div class="actions">'+(data.role==='reader'?action('reaction',letter.reaction?'♥ Reacted':'♡ React','outline',key)+
         action('keep',letter.kept?'Saved in this room':'Keep this letter','outline',key):'')+
         (poet?'<button type="button" class="outline" data-action="entry" data-value="'+poet.id+'">View poet</button>':'')+
-        (catalogEntry?.type==='shair'?'<button type="button" class="outline" data-action="entry" data-value="'+catalogEntry.id+'">Explore this verse</button>':'')+
-        action('listen','Listen in Urdu','outline',key)+'</div>'+
+        (catalogEntry?.type==='shair'?'<button type="button" class="outline" data-action="entry" data-value="'+catalogEntry.id+'">Explore this verse</button>':'')+'</div>'+
         '<section class="letter-thread"><h3>Replies</h3>'+letter.replies.map(reply=>'<div class="letter-reply"><strong>'+esc(reply.role===data.role?data.name:data.colleague)+'</strong><p>'+esc(reply.text)+'</p></div>').join('')+
         '<form data-room-form="reply" data-day="'+esc(key)+'"><label class="room-field">Leave a reply or ask a question<textarea class="field" name="text" maxlength="1800" required></textarea></label><button class="primary">Send reply</button></form></section>')+
       '</article>';
@@ -295,7 +297,9 @@ export function createRoom({render, profile, api, announce, openSheet, closeShee
           openSheet('Remove selection?','<p>Delivered letters stay in the archive.</p><div class="actions">'+action('confirm-remove','Remove selection','primary',value)+'</div>'); break;
         case 'confirm-remove': await mutate('remove',{id:value}); closeSheet(); render(); break;
         case 'publish': await mutate('publish',{}); render(); announce('Today’s letter is available.'); break;
-        case 'listen': if (current) listenUrdu(current.entry.urdu,{privateLetter:!current.sentAt}); break;
+        case 'listen': if (current) listenText(current.entry.urdu,{privateLetter:true}); break;
+        case 'listen-meaning': if (current) listenText(current.entry.meaning,{privateLetter:true}); break;
+        case 'listen-note': if (current) listenText(current.entry.note,{privateLetter:true}); break;
         case 'reaction': await mutate('reaction',{day:value,reaction:!current.reaction}); render(); break;
         case 'keep': await mutate('keep',{day:value,kept:!current.kept}); render(); break;
         case 'catalog': {

@@ -1,18 +1,18 @@
 import { OmniVoiceEngine } from '/voice-engine/omnivoice-engine.js';
 import { AudioDecoder } from '/voice-engine/audio-decoder.js';
 import { Qwen2Tokenizer } from '/voice-engine/qwen2-tokenizer.js';
+import { voiceDirectory, voiceRevision } from './personal-voice.mjs';
 
 // Prompt layout and shifted diffusion schedule adapted from VocoLoco and OmniVoice (Apache-2.0).
-const revision='2c301ff95a826f76ec9ff3d93233318f91362bf5';
-const weights='https://huggingface.co/Gigsu/vocoloco-onnx/resolve/'+revision+'/';
+const weights='https://huggingface.co/Gigsu/vocoloco-onnx/resolve/'+voiceRevision+'/';
 const sampleRate=24000;
 const pauseSamples=3600;
 let models;
-const progress=message=>postMessage({progress:message});
+const progress=(message,percent)=>postMessage({progress:message,percent});
 
 async function asset(path) {
   const url=weights+path;
-  const cache=await caches.open('sukhan-voice-metadata-'+revision);
+  const cache=await caches.open('sukhan-voice-metadata-'+voiceRevision);
   const cached=await cache.match(url);
   if (cached) return cached.json();
   const response=await fetch(url,{credentials:'omit'});
@@ -27,10 +27,18 @@ async function weightFile(directory,name,manifest) {
   const minimum=Math.max(...Object.values(manifest.tensors).map(tensor=>tensor.offset+tensor.bytes));
   let file=await handle.getFile();
   if (file.size<minimum) {
-    progress(name==='omnivoice-f16'?'Downloading the voice model…':'Downloading the audio decoder…');
+    const label=name==='omnivoice-f16'?'Downloading Waleed’s voice…':'Downloading audio files…';
+    progress(label,0);
     const response=await fetch(weights+'engine/'+name+'.bin',{credentials:'omit'});
     if (!response.ok || !response.body) throw new Error('The voice download was interrupted. Try again on Wi-Fi.');
-    await response.body.pipeTo(await handle.createWritable());
+    let received=0, shown=0;
+    const meter=new TransformStream({transform(chunk,controller) {
+      received+=chunk.byteLength;
+      const percent=Math.min(100,Math.floor(received*100/minimum));
+      if (percent!==shown) { shown=percent; progress(label,percent); }
+      controller.enqueue(chunk);
+    }});
+    await response.body.pipeThrough(meter).pipeTo(await handle.createWritable());
     file=await handle.getFile();
     if (file.size<minimum) throw new Error('The voice download was incomplete. Try again.');
   }
@@ -41,7 +49,8 @@ async function loadModels() {
   const adapter=await navigator.gpu?.requestAdapter({powerPreference:'high-performance'});
   if (!adapter?.features.has('shader-f16')) throw new Error('Waleed’s on-device voice needs a browser with compatible WebGPU.');
   const root=await navigator.storage.getDirectory();
-  const folder=await root.getDirectoryHandle('sukhan-voice-'+revision,{create:true});
+  const folder=await root.getDirectoryHandle(voiceDirectory,{create:true});
+  progress('Finding the voice files…');
   const [main,decoderInfo,tokenizerInfo]=await Promise.all([
     asset('engine/omnivoice-f16.json'),asset('engine/decoder-f32.json'),asset('tokenizer.json')
   ]);
@@ -74,10 +83,11 @@ function chunks(text) {
   return parts;
 }
 
-async function speak(text,voice,{engine,decoder,tokenizer}) {
+async function speak(text,voice,language,{engine,decoder,tokenizer}) {
   const timed=voice.tokens[0].length;
   const target=Math.min(360,Math.max(26,Math.ceil(timed*text.length/voice.text.length*1.08)+12));
-  const prefix=tokenizer.encode('<|denoise|><|lang_start|>ur<|lang_end|><|instruct_start|>None<|instruct_end|><|text_start|>'+voice.text+' '+text+'<|text_end|>');
+  const reference=voice.text.replace(/([۔؟])\.$/u,'$1');
+  const prefix=tokenizer.encode('<|denoise|><|lang_start|>'+language+'<|lang_end|><|instruct_start|>None<|instruct_end|><|text_start|>'+reference+' '+text+'<|text_end|>');
   const mask=engine.cfg.MASK_ID;
   const tracks=voice.tokens.length;
   const width=prefix.length+timed+target;
@@ -139,7 +149,7 @@ function wav(clips) {
   return bytes;
 }
 
-self.onmessage=async ({data:{text,voice}})=>{
+self.onmessage=async ({data:{text,voice,language}})=>{
   try {
     const parts=chunks(text);
     if (!parts.length) throw new Error('Add some text to read aloud.');
@@ -147,7 +157,7 @@ self.onmessage=async ({data:{text,voice}})=>{
     const clips=[];
     for (let i=0;i<parts.length;i++) {
       progress(parts.length===1?'Reading in Waleed’s voice…':'Reading part '+(i+1)+' of '+parts.length+'…');
-      clips.push(await speak(parts[i],voice,models));
+      clips.push(await speak(parts[i],voice,language==='en'?'en':'ur',models));
     }
     const audio=wav(clips);
     postMessage({audio},[audio]);
