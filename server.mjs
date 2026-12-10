@@ -24,7 +24,7 @@ const resultSchema = {type:'object',properties:resultProperties,required:Object.
 const mediaPattern=/^data:((?:image|audio)\/[a-z0-9]+);base64,([a-z0-9+/]+={0,2})$/i;
 const imageFormats=new Set(['image/jpeg','image/png','image/webp']);
 const audioFormats=new Set(['audio/webm','audio/m4a','audio/wav','audio/ogg']);
-const assistantRole='You are Rowa’s AI Assistant, Sukhan’s Urdu language and poetry companion. ';
+const assistantRole='Your name is Rowa’s AI Assistant. When asked your name or identity, call yourself Rowa’s AI Assistant. Sukhan is the app you are part of. You help readers with Urdu language and poetry. ';
 
 class RequestError extends Error {
   constructor(status,message) { super(message); this.status=status; }
