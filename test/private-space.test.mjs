@@ -62,6 +62,7 @@ test('private letters are isolated by role, delivered as snapshots, and survive 
   }
   assert.equal((await request('workspace')).status,401);
   assert.equal((await request('voice-profile')).status,401);
+  assert.deepEqual(await (await fetch(base+'/api/status')).json(),{ai:false,provider:null,voice:false,personalVoice:true});
   assert.equal((await request('signin',{key:'bad'})).status,401);
   let editor=await signIn(editorKey);
   const reader=await signIn(readerKey);

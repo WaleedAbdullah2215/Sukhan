@@ -126,7 +126,7 @@ test('Gemini handles text, image and audio requests without falling back after a
   const upstream=await listen(provider,t);
   const address=await listen(createServer({Gemini_API_Key:' test-gemini ',GEMINI_API_BASE_URL:upstream,AI_API_KEY:'test-openai',AI_BASE_URL:upstream}),t);
   const post=(name,body)=>fetch(address+'/api/'+name,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-  assert.deepEqual(await (await fetch(address+'/api/status')).json(),{ai:true,provider:'gemini',voice:true});
+  assert.deepEqual(await (await fetch(address+'/api/status')).json(),{ai:true,provider:'gemini',voice:true,personalVoice:false});
   assert.equal((await post('ask',{question:'What is hijr?'})).status,400);
   const search=await (await post('search',{query:'What is hijr?',online:true})).json();
   assert.equal(search.entry.id,'hijr');
@@ -174,7 +174,7 @@ test('Gemini handles text, image and audio requests without falling back after a
 test('missing key is reported separately from a successful catalog fallback',async t=>{
   const address=await listen(createServer({GEMINI_API_KEY:' '}),t);
   const post=(name,data)=>fetch(address+'/api/'+name,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
-  assert.deepEqual(await (await fetch(address+'/api/status')).json(),{ai:false,provider:null,voice:false});
+  assert.deepEqual(await (await fetch(address+'/api/status')).json(),{ai:false,provider:null,voice:false,personalVoice:false});
   const search=await (await post('search',{query:'Hijr',online:true})).json();
   assert.equal(search.entry.id,'hijr');
   assert.equal(search.offline,true);
@@ -215,7 +215,7 @@ test('Urdu audio uses the configured narrator, validates WAV output, and skips c
       res.end(JSON.stringify({steps:[{type:'model_output',content}]}));
     }
   }),t);
-  const post=(address,privateLetter,text='اردو شعر')=>fetch(address+'/api/listen',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,privateLetter})});
+  const post=(address,privateLetter,text='اردو شعر',language='ur')=>fetch(address+'/api/listen',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,privateLetter,language})});
   const google=await listen(createServer({GEMINI_API_KEY:'mock',GEMINI_API_BASE_URL:mock}),t);
   assert.equal((await fetch(google+'/voice-engine/omnivoice-engine.js')).status,200);
   assert.equal((await fetch(google+'/personal-voice-worker.mjs')).status,200);
@@ -226,6 +226,8 @@ test('Urdu audio uses the configured narrator, validates WAV output, and skips c
   assert.equal(calls,1);
   await post(google,true);
   assert.equal(calls,2);
+  await post(google,false,'اردو شعر','en');
+  assert.equal(calls,3);
   const own=await listen(createServer({SUKHAN_NARRATOR_URL:mock+'/narrator',SUKHAN_NARRATOR_TOKEN:'test-voice'}),t);
   assert.equal((await post(own,false)).status,503);
   assert.deepEqual(await (await post(own,false,'عشق')).json(),{audio:wav.toString('base64'),personal:true});

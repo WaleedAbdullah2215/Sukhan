@@ -216,7 +216,8 @@ export function createPrivateSpace(config, { json, body, rate, requireText, narr
     if (!role) throw new RequestError(401, 'Enter your access key to open the private room.');
     if (action === 'listen') {
       rate(req);
-      return json(res,200,await narrate(requireText(input.text,1400),{privateLetter:input.privateLetter===true,allowPersonal:true}));
+      const language=input.language==='en'?'en':'ur';
+      return json(res,200,await narrate(requireText(input.text,1400),{privateLetter:input.privateLetter===true,allowPersonal:true,language}));
     }
     return serialize(async()=>{
       await connect();
@@ -309,5 +310,5 @@ export function createPrivateSpace(config, { json, body, rate, requireText, narr
     } else throw new RequestError(403, 'This action is unavailable for your profile.');
     return json(res, 200, workspace(role, day));
   }
-  return Object.assign(handle,{deliverWhenDue});
+  return Object.assign(handle,{deliverWhenDue,hasPersonalVoice:Boolean(voiceProfile)});
 }

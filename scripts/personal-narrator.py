@@ -64,7 +64,8 @@ def main():
             except (OSError, ValueError):
                 return self.send_error(400)
             try:
-                samples = model.generate(text=text, language="ur", voice_clone_prompt=voice)[0]
+                language = "en" if body.get("language") == "en" else "ur"
+                samples = model.generate(text=text, language=language, voice_clone_prompt=voice)[0]
                 output = io.BytesIO()
                 soundfile.write(output, samples, 24000, format="WAV", subtype="PCM_16")
                 audio = output.getvalue()

@@ -163,7 +163,9 @@ export function createServer(config=process.env) {
         if (!privateSpace) throw new RequestError(404,'The private room has not been configured.');
         return await privateSpace(req,res,url.pathname);
       }
-      if (url.pathname==='/api/status' && req.method==='GET') return json(res,200,{ai,provider,voice});
+      if (url.pathname==='/api/status' && req.method==='GET') {
+        return json(res,200,{ai,provider,voice,personalVoice:privateSpace?.hasPersonalVoice===true});
+      }
       if (url.pathname.startsWith('/api/')) {
         if (req.method!=='POST') throw new RequestError(405,'Method unavailable.');
         if (req.headers['sec-fetch-site']==='cross-site' || !req.headers['content-type']?.startsWith('application/json')) throw new RequestError(403,'Use the Sukhan app to make this request.');
@@ -188,7 +190,8 @@ export function createServer(config=process.env) {
         }
         if (url.pathname==='/api/listen') {
           const text=requireText(data.text,1400);
-          return json(res,200,await narrate(text,{privateLetter:data.privateLetter===true,allowPersonal:catalog.some(entry=>entry.urdu===text)}));
+          const language=data.language==='en'?'en':'ur';
+          return json(res,200,await narrate(text,{privateLetter:data.privateLetter===true,allowPersonal:catalog.some(entry=>entry.urdu===text),language}));
         }
         if (url.pathname==='/api/followup') {
           const question=requireText(data.question,450);

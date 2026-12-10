@@ -7,7 +7,7 @@ export function createNarration(config,{geminiBase,geminiKey,RequestError}) {
   const pending=new Map();
   let requests=0;
 
-  async function generate(text,personal) {
+  async function generate(text,personal,language) {
     if (requests>=3) throw new RequestError(429,'Read-aloud is busy. Try again shortly.');
     ++requests;
     try {
@@ -15,8 +15,10 @@ export function createNarration(config,{geminiBase,geminiKey,RequestError}) {
       const response=await fetch(personal?personalUrl:geminiBase+'/interactions',{
         method:'POST',redirect:'error',signal:AbortSignal.timeout(22000),
         headers:{'Content-Type':'application/json',...(personal?{Authorization:'Bearer '+personalToken}:{'x-goog-api-key':geminiKey})},
-        body:JSON.stringify(personal?{text}:{model:'gemini-3.8-flash-lite-tts',store:false,
-          input:[{type:'user_input',content:[{type:'text',text,annotations:[{type:'speech_metadata',style:'Read verbatim in natural Pakistani Urdu. Recite gently with a brief pause between lines.'}]}]}],
+        body:JSON.stringify(personal?{text,language}:{model:'gemini-3.8-flash-lite-tts',store:false,
+          input:[{type:'user_input',content:[{type:'text',text,annotations:[{type:'speech_metadata',style:language==='en'?
+            'Read verbatim in natural English. Speak gently and clearly.':
+            'Read verbatim in natural Pakistani Urdu. Recite gently with a brief pause between lines.'}]}]}],
           response_format:{type:'audio',mime_type:'audio/wav'},generation_config:{speech_config:[{voice:'Orus'}]}})
       }).catch(()=>null);
       if (!response?.ok) {
@@ -41,14 +43,14 @@ export function createNarration(config,{geminiBase,geminiKey,RequestError}) {
     } finally { --requests; }
   }
 
-  return async (text,{privateLetter=false,allowPersonal=false}={}) => {
+  return async (text,{privateLetter=false,allowPersonal=false,language='ur'}={}) => {
     const personal=allowPersonal && Boolean(personalUrl && personalToken);
-    if (privateLetter) return generate(text,personal);
-    const key=createHash('sha256').update((personal?'personal:':'standard:')+text).digest('hex');
+    if (privateLetter) return generate(text,personal,language);
+    const key=createHash('sha256').update(JSON.stringify([personal,language,text])).digest('hex');
     const cached=cache.get(key);
     if (cached?.until>Date.now()) return cached.result;
     if (pending.has(key)) return pending.get(key);
-    const request=generate(text,personal);
+    const request=generate(text,personal,language);
     pending.set(key,request);
     try {
       const result=await request;
