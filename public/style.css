@@ -572,3 +572,33 @@ button,.nav-link {touch-action:manipulation}
 .reader-credit{margin:15px 0 0;font:650 1.35rem var(--serif)}
 .reader-controls .actions{justify-content:center;margin:8px 0 0}
 @media(max-width:640px){.word-spread{grid-template-columns:1fr}}
+
+.poet-timeline ol,.bait-chain{padding:0;list-style:none}
+.poet-timeline li{display:grid;grid-template-columns:6rem minmax(0,1fr);gap:9px;border-block-end:1px solid var(--line);padding-block:9px}
+.poet-timeline li span{color:var(--accent);font:700 1.2rem var(--serif)}
+.poet-timeline li p{margin:0}
+.journal-page{padding:14px 2px;border-block-end:1px solid var(--line)}
+.journal-page time{color:var(--accent);font-size:.82rem}
+.journal-page blockquote{margin:9px 0;white-space:pre-wrap;border-inline-start:2px solid var(--accent);padding-inline-start:13px}
+.journal-page p{white-space:pre-wrap;overflow-wrap:anywhere}
+.library-empty{display:grid;justify-items:center;padding:35px 16px;background:var(--surface) url('/assets/paper-grain.svg')}
+.library-empty>span{display:grid;place-items:center;color:var(--accent);width:66px;height:66px;border:1px solid var(--line);border-radius:50%;margin-bottom:10px}
+.library-empty .ur{font-size:1.5rem;color:var(--accent);margin-bottom:0}
+.practice-card{max-width:710px;margin:18px auto}
+.practice-options{display:grid;gap:8px;margin:12px 0}
+.practice-options button{justify-content:flex-start;text-align:start;border-radius:10px}
+.practice-options button .ur{display:block;font-size:1.14rem}
+.practice-options .is-correct{opacity:1;border-color:var(--accent);background:var(--accent-tint)}
+.practice-options .is-incorrect{text-decoration:line-through}
+.bait-chain li{padding:10px 14px;border-block-end:1px solid var(--line)}
+.bait-chain li p{margin:0;font-size:1.25rem;white-space:pre-line}
+#print-library{display:none}
+@media print{
+  .printing-library> :not(#print-library){display:none!important}
+  #print-library{display:block;color:#1f1920;background:#fff}
+  #print-library h1{font-size:30pt;margin-bottom:18px}
+  #print-library h2{font-size:18pt}
+  #print-library article{break-inside:avoid;padding:14px 0;border-bottom:1px solid #ddd}
+  #print-library p,#print-library blockquote{white-space:pre-wrap;overflow-wrap:anywhere}
+  #print-library .ur{font-size:17pt;line-height:2.3}
+}

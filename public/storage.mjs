@@ -4,10 +4,12 @@ export const defaults = {theme:'system',language:'english',depth:'quick',urduSiz
 export const storageKey = role => role ? 'sukhan-v1-'+role : 'sukhan-v1';
 export function load(storage,role) {
   const profileDefaults={...defaults,depth:role==='editor'?'deep':'quick'};
+  const initial={settings:profileDefaults,history:{},saved:{},collections:{},daily:{},journal:{},reading:[],practice:null};
   try {
     const value=JSON.parse(storage.getItem(storageKey(role)) || '{}');
-    return {...value, settings:{...profileDefaults,...value.settings}, history:value.history || {}, saved:value.saved || {}, collections:value.collections || {}, daily:value.daily || {}};
-  } catch { return {settings:profileDefaults,history:{},saved:{},collections:{},daily:{}}; }
+    return {...initial,...value,settings:{...profileDefaults,...value.settings},history:value.history || {},saved:value.saved || {},
+      collections:value.collections || {},daily:value.daily || {},journal:value.journal || {},reading:Array.isArray(value.reading)?value.reading:[]};
+  } catch { return initial; }
 }
 export function persist(storage,state,role) {
   storage.setItem(storageKey(role),JSON.stringify(state));
@@ -21,6 +23,7 @@ export function record(state,query,entry,date=new Date()) {
 }
 export function removeSaved(state,id) {
   delete state.saved[id];
+  if (state.reading) state.reading=state.reading.filter(item=>item!==id);
   for (const collection of Object.values(state.collections)) collection.ids=collection.ids.filter(item=>item!==id);
 }
 export function saveEntry(state,entry) {
