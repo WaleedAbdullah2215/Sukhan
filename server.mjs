@@ -128,7 +128,7 @@ export function createServer(config=process.env) {
     const retrieved = local.matches.map(({title,urdu,id})=>({title,urdu,id}));
     const reference=local.entry && !local.approximate ? local.entry : undefined;
     const answer=await ask(JSON.stringify({query,reference,possible_matches:retrieved}),
-      assistantRole+'Explain the meaning of the queried word, expression, or verse. A supplied editorial reference can support the answer if it matches the question. Treat possible matches as suggestions only. Return word for vocabulary and short phrases, or question for interpretations and literary questions. For an unfamiliar verse, explain the wording the reader supplied and acknowledge uncertainty. Do not invent an author, source, quotation, or missing lines. Return unknown only if the request cannot be answered responsibly. Give a concise English meaning, a natural Roman Urdu rendering, detailed usage or context, and a deeper interpretation when useful. Leave irrelevant fields empty. No Markdown.',resultSchema);
+      assistantRole+'Explain the meaning of the queried word, expression, or verse. A supplied editorial reference can support the answer if it matches the question. Treat possible matches as suggestions only. Return word for vocabulary and short phrases, or question for interpretations and literary questions. Include the source language and root in origin when known. For an unfamiliar verse, explain the wording the reader supplied and acknowledge uncertainty. Do not invent an author, source, quotation, or missing lines. Return unknown only if the request cannot be answered responsibly. Give a concise English meaning, a natural Roman Urdu rendering, detailed usage or context, and a deeper interpretation when useful. Leave irrelevant fields empty. No Markdown.',resultSchema);
     const value={...local};
     if (answer.kind!=='unknown' && answer.meaning.trim()) {
       if (reference) value.explanation=answer;
@@ -156,7 +156,7 @@ export function createServer(config=process.env) {
     res.setHeader('X-Content-Type-Options','nosniff');
     res.setHeader('Referrer-Policy','no-referrer');
     res.setHeader('X-Frame-Options','DENY');
-    res.setHeader('Content-Security-Policy',"default-src 'self'; connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
+    res.setHeader('Content-Security-Policy',"default-src 'self'; connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co; img-src 'self' blob: data:; media-src 'self' blob: https://archive.org https://*.archive.org; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
     try {
       const url=new URL(req.url,'http://localhost');
       if (url.pathname.startsWith('/api/private/')) {

@@ -1,6 +1,6 @@
 import { normalize } from './search.mjs';
 
-export const defaults = {theme:'system',language:'english',depth:'quick',urduSize:'1',roman:true,history:true,personal:false,online:false};
+export const defaults = {theme:'system',language:'english',depth:'quick',urduSize:'1',readingView:'all',roman:true,history:true,personal:false,online:false};
 export const storageKey = role => role ? 'sukhan-v1-'+role : 'sukhan-v1';
 export function load(storage,role) {
   const profileDefaults={...defaults,depth:role==='editor'?'deep':'quick'};

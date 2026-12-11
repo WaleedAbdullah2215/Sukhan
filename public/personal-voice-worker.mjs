@@ -1,7 +1,7 @@
 import { OmniVoiceEngine } from '/voice-engine/omnivoice-engine.js';
 import { AudioDecoder } from '/voice-engine/audio-decoder.js';
 import { Qwen2Tokenizer } from '/voice-engine/qwen2-tokenizer.js';
-import { voiceDirectory, voiceRevision } from './personal-voice.mjs';
+import { speechChunks, voiceDirectory, voiceRevision } from './personal-voice.mjs';
 
 // Prompt layout and shifted diffusion schedule adapted from VocoLoco and OmniVoice (Apache-2.0).
 const weights='https://huggingface.co/Gigsu/vocoloco-onnx/resolve/'+voiceRevision+'/';
@@ -68,19 +68,6 @@ async function loadModels() {
     const decoder=await AudioDecoder.load(device,decoderInfo,decoderFile);
     return {engine,decoder,tokenizer:new Qwen2Tokenizer(tokenizerInfo)};
   } catch (error) { device.destroy(); throw error; }
-}
-
-function chunks(text) {
-  const parts=[];
-  for (const phrase of text.match(/[^\n۔؟!?]+[۔؟!?]*/gu) || []) {
-    let part='';
-    for (const word of phrase.trim().split(/\s+/u)) {
-      if (part && part.length+word.length>120) { parts.push(part); part=''; }
-      part+=(part?' ':'')+word;
-    }
-    if (part) parts.push(part);
-  }
-  return parts;
 }
 
 async function speak(text,voice,language,{engine,decoder,tokenizer}) {
@@ -151,7 +138,7 @@ function wav(clips) {
 
 self.onmessage=async ({data:{text,voice,language}})=>{
   try {
-    const parts=chunks(text);
+    const parts=speechChunks(text,language);
     if (!parts.length) throw new Error('Add some text to read aloud.');
     models||=await loadModels();
     const clips=[];

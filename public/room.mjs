@@ -51,7 +51,7 @@ function readDrafts(input, format) {
   });
 }
 
-export function createRoom({render, profile, api, announce, openSheet, closeSheet, imageData, catalogCandidates, navigateToHome, listenText}) {
+export function createRoom({render, profile, api, announce, openSheet, closeSheet, imageData, catalogCandidates, navigateToHome, listenText, renderVerse}) {
   let data=null, loading=true, draft=null, drafts=[], selected='', savedOnly=false, message='', generation=0, shelf='', search='', shelfKind='All types', animated=false;
   function update(value) {
     const changed=data?.role!==value?.role;
@@ -103,7 +103,7 @@ export function createRoom({render, profile, api, announce, openSheet, closeShee
     const catalogEntry=lookup(entry.urdu || '').entry;
     const poet=Object.values(byId).find(item=>item.type==='poet'&&item.title===entry.poet);
     return '<article tabindex="-1" class="letter-page'+(animated&&!preview?' letter-reveal':'')+'"><header class="letter-mast"><span class="kicker">'+(preview?'Selection preview':esc(entry.category || 'From my favorites'))+'</span><span>'+esc(dateLabel(letter.day))+'</span></header>'+
-      '<div class="letter-flower" aria-hidden="true"><span>✿</span></div><p class="verse ur" dir="rtl" lang="ur">'+esc(entry.urdu)+'</p>'+
+      '<div class="letter-flower" aria-hidden="true"><span>✿</span></div><p class="verse ur" dir="rtl" lang="ur">'+(preview?esc(entry.urdu):renderVerse(entry.urdu,catalogEntry?.terms))+'</p>'+
       (preview?'':'<div class="letter-listen">'+action('listen','Listen to the shair','outline',key)+'</div>')+
       '<p class="letter-credit">'+(entry.poet?esc(entry.poet)+(entry.source?'':' · attribution unverified'):'Unknown author')+
       (supportedSource(entry.source)?' · <a class="source" href="'+esc(entry.source)+'" target="_blank" rel="noopener noreferrer">Source ↗</a>':'')+'</p>'+

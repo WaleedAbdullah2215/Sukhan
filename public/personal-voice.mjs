@@ -5,6 +5,20 @@ const weights=[
   ['decoder-f32.bin',89_344_256]
 ];
 
+export function speechChunks(text,language) {
+  const lines=text.trim().split(/\s*\n\s*/u).filter(Boolean);
+  const separator=language==='ur'?'۔':'.';
+  const combined=lines.map((line,index)=>index<lines.length-1&&!/[۔؟.!?]$/u.test(line)?line+separator:line).join(' ');
+  const parts=[];
+  let part='';
+  for (const word of combined.split(/\s+/u).filter(Boolean)) {
+    if (part && part.length+word.length+1>132) { parts.push(part); part=''; }
+    part+=(part?' ':'')+word;
+  }
+  if (part) parts.push(part);
+  return parts;
+}
+
 export async function voiceDownloadsRemaining() {
   try {
     const root=await navigator.storage.getDirectory();

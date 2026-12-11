@@ -547,3 +547,28 @@ button,.nav-link {touch-action:manipulation}
 .edition-tools{border-width:1px 0;border-radius:0;background:transparent;padding-block:12px}
 .edition-tools .actions{margin:0 0 8px}
 @media(max-width:460px){.settings-row:has(select){display:grid;grid-template-columns:1fr;gap:6px}.settings-row select.field{width:100%;min-width:0}}
+
+/* Typography and spacing shared by the reading plate and word stories. */
+.visually-hidden{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.term{display:inline;border:0;border-radius:4px;vertical-align:baseline;letter-spacing:inherit}
+.term:hover,.term:focus-visible{background:var(--accent-tint);color:var(--ink);text-decoration:underline;text-underline-offset:.22em}
+.poetry-card .term:hover,.poetry-card .term:focus-visible{background:#fff2db19;color:inherit}
+.poetry-card .card-foot{flex-wrap:wrap}
+.poetry-card .card-foot .actions{margin:0}
+.poetry-card .card-foot .text-button{min-height:44px}
+.word-example{color:var(--accent);font-size:1.25rem;border-block-start:1px solid var(--line);margin:12px 0 0;padding-block-start:9px}
+.word-spread{display:grid;grid-template-columns:minmax(235px,.7fr) minmax(0,1.3fr);gap:18px;align-items:start}
+.recording-shelf{margin-block:22px}
+.recording-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin:16px 0}
+.recording-list button{justify-content:start;text-align:start}
+.script-options{justify-content:center;flex-wrap:wrap}
+.reader-translation{max-width:44ch;margin:14px auto;text-align:center;color:var(--muted);font-size:1rem}
+[data-reading] :is(.top,.footer,.mobile-nav){display:none}
+[data-reading] #content{display:flex;flex-direction:column;min-block-size:100dvh;margin-block:0;padding-block:calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-bottom) + 12px)}
+.reader-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.reader-plate{display:grid;align-content:center;flex:1;text-align:center;touch-action:pan-y pinch-zoom;margin:16px 0;padding:clamp(18px,5vw,54px) 10px;border-block:1px solid var(--line);background:var(--paper) url('/assets/paper-grain.svg')}
+.reader-plate .verse{white-space:pre-line;overflow-wrap:anywhere;font-size:calc(var(--urdu-scale,1) * clamp(1.6rem,5.8vw,3.4rem));line-height:var(--urdu-leading,2.25);color:var(--accent);padding-block:8px}
+.reader-ornament{color:var(--gold);font-size:1.9rem}
+.reader-credit{margin:15px 0 0;font:650 1.35rem var(--serif)}
+.reader-controls .actions{justify-content:center;margin:8px 0 0}
+@media(max-width:640px){.word-spread{grid-template-columns:1fr}}
