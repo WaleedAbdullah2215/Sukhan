@@ -7,6 +7,8 @@ export function normalize(value) {
 }
 function phonetic(value) {
   return value.replace(/khv/g,'khw').replace(/gh?av/g,'gaw')
+    .replace(/\b(?:ishq|ishk|eshq)\b/g,'ishk').replace(/\b(?:nahin|nahi|nehin)\b/g,'nahi')
+    .replace(/\b(?:mire|mere|meray)\b/g,'mere').replace(/\b(te?ri|teree|tire)\b/g,'teri')
     .replace(/([aeiou])\1+/g,'$1').replace(/\b(?:ki|ke|kay)\b/g,'ke')
     .replace(/\b(?:kia|kyaa)\b/g,'kya').replace(/\b(?:mein|main|men)\b/g,'me');
 }
@@ -61,13 +63,41 @@ export function lookup(value) {
 }
 
 export function findTopic(value) {
-  const query=normalize(value).replace(/^(?:show me |find )?(?:poetry|poems|verses|ashaar|shayari) (?:about|on|for) /,'');
-  return topics.find(topic=>topic.some(term=>normalize(term)===query));
+  const query=normalize(value).replace(/^(?:(?:show|give|find)\s+(?:me\s+)?)?(?:a\s+)?(?:poetry|poems?|verses?|ashaar|shayari|couplets?|shairs?) (?:about|on|for) /,'');
+  return topics.find(topic=>topic.some(term=>normalize(term)===query)) ||
+    topics.find(([label])=>Array.isArray(moodWords[label]) && moodWords[label].includes(query));
+}
+
+const moodWords={
+  Intezaar:['waiting','wait','someone who wont come','someone who won t come','intizar','intezar','muntazir'],
+  Tanhaai:['alone','lonely','loneliness','solitude','akelapan','tanhai'],
+  Hijr:['apart','separation','parting','breakup','judai','missing someone'],
+  Yaadein:['nostalgia','memories','remembering','yaad','yadein'],
+  Watan:['homeland','exile','homesick','patriotism','desh'],
+  Shikwa:['complaint','grievance','unfairness','shikva'],
+  Ishq:['love','lovers','romance','mohabbat','ishk'],
+  Vasl:['reunion','reunite','meeting again','wasl'],
+  Falsafa:['philosophy','existence','meaning of life'],
+  Roohaniyat:['spirituality','faith','prayer','devotion'],
+  Waqt:['time','passing time','getting old']
+};
+
+export function moodForQuery(value) {
+  const query=normalize(value);
+  if (!/(?:\b(?:about|feeling|poetry|couplet|verse|shayari|shair|poem)\b|(?:پر|کے بارے میں) (?:شعر|شاعری))/u.test(query)) return null;
+  const exact=findTopic(value);
+  if (exact) return exact;
+  const match=Object.entries(moodWords).find(([,terms])=>terms.some(term=>(' '+query+' ').includes(' '+term+' ')));
+  return match?topics.find(([label])=>label===match[0]):null;
 }
 
 export function versesContaining(word) {
   const query=normalize(word);
   if (!query) return [];
   const script=/\p{Script=Arabic}/u.test(query)?'urdu':'roman';
-  return [...poems,...references].filter(verse=>(' '+normalize(verse[script])+' ').includes(' '+query+' '));
+  const match=script==='roman'?phonetic(query):query;
+  return [...poems,...references].filter(verse=>{
+    const plain=normalize(verse[script]);
+    return (' '+(script==='roman'?phonetic(plain):plain)+' ').includes(' '+match+' ');
+  });
 }

@@ -6,8 +6,8 @@ export function load(storage,role) {
   const profileDefaults={...defaults,depth:role==='editor'?'deep':'quick'};
   try {
     const value=JSON.parse(storage.getItem(storageKey(role)) || '{}');
-    return {...value, settings:{...profileDefaults,...value.settings}, history:value.history || {}, saved:value.saved || {}, collections:value.collections || {}};
-  } catch { return {settings:profileDefaults,history:{},saved:{},collections:{}}; }
+    return {...value, settings:{...profileDefaults,...value.settings}, history:value.history || {}, saved:value.saved || {}, collections:value.collections || {}, daily:value.daily || {}};
+  } catch { return {settings:profileDefaults,history:{},saved:{},collections:{},daily:{}}; }
 }
 export function persist(storage,state,role) {
   storage.setItem(storageKey(role),JSON.stringify(state));

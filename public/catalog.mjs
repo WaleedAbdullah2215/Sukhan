@@ -1,3 +1,5 @@
+import { additionalPoems, selectedWords } from './selections.mjs';
+
 const dictionary = name => 'https://www.rekhtadictionary.com/meaning-of-' + name;
 const word = (id, urdu, title, origin, meaning, romanMeaning, detail, deep, synonyms, antonyms, example, tags, aliases = [], alternatives = [], related = [], pronunciation = title) => ({
   id, type: 'word', urdu, title, roman: title, origin, meaning, romanMeaning, detail, deep, synonyms, antonyms, example, tags, aliases, alternatives, related, pronunciation,
@@ -31,6 +33,7 @@ export const poets = [
   poet('ahmad-faraz','Ahmad Faraz','احمد فراز','1931–2008','Born in Kohat, Ahmad Faraz wrote lyrically accessible ghazals and verse of political dissent.','His poetry often moves from the intimacy of address to questions of dignity and resistance.',['Ishq','Hijr'],['Tanha Tanha','Dard-e-Aashob'],'ahmad-faraz',['ahmed faraz','faraz']),
   poet('parveen-shakir','Parveen Shakir','پروین شاکر','1952–1994','Born in Karachi, Parveen Shakir rose to prominence with her first collection, Khushbu.','Her ghazals and nazms gave women’s experience a distinct speaking voice through everyday scenes, scent and memory.',['Ishq','Yaadein','Tanhaai'],['Khushbu','Sad Barg','Khud Kalami']),
   poet('nasir-kazmi','Nasir Kazmi','ناصر کاظمی','1925–1972','Born in Ambala, Nasir Kazmi moved to Lahore after Partition. He was a major voice in the modern Urdu ghazal.','Images of empty streets, birds and changing light often carry the weight of migration and remembrance.',['Yaadein','Tanhaai','Waqt'],['Barg-e-Nai','Diwan']),
+  poet('momin-khan-momin','Momin Khan Momin','مومن خاں مومن','1800–1852','Momin was a Delhi poet, physician and contemporary of Ghalib.','His ghazals make precise use of implication, ambiguity and the language of intimacy.',['Ishq','Hijr','Tanhaai'],['Diwan-e-Momin'],'momin-khan-momin',['momin khan','momin']),
   poet('rahat-indori','Rahat Indori','راحت اندوری','1950–2020','Born in Indore, Rahat Indori taught Urdu and wrote both poetry and film lyrics.','His verse often uses direct address, sharp reversals and forceful speech rhythms suited to the mushaira.',['Ishq','Zindagi'],['Mere Baad','Dhoop Bahut Hai'])
 ];
 export const poems = [
@@ -107,8 +110,13 @@ export const references = [{
 }];
 export const topics = [
   ['Ishq','عشق','Love'],['Hijr','ہجر','Separation'],['Vasl','وصل','Union'],['Tanhaai','تنہائی','Loneliness'],['Falsafa','فلسفہ','Philosophy'],
-  ['Zindagi','زندگی','Life'],['Waqt','وقت','Time'],['Khudi','خودی','Selfhood'],['Yaadein','یادیں','Memories'],['Roohaniyat','روحانیت','Spirituality']
+  ['Zindagi','زندگی','Life'],['Waqt','وقت','Time'],['Khudi','خودی','Selfhood'],['Yaadein','یادیں','Memories'],['Roohaniyat','روحانیت','Spirituality'],
+  ['Intezaar','انتظار','Waiting'],['Watan','وطن','Homeland'],['Shikwa','شکوہ','Complaint']
 ];
+words.push(...selectedWords);
+poems.push(...additionalPoems.filter(entry=>entry.type==='shair'));
+references.push(...additionalPoems.filter(entry=>entry.type!=='shair'));
+for (const entry of [...poems,...references]) entry.form ||= 'ghazal';
 export const catalog = [...words,...poems,...references,...poets];
 poets[0].portrait={path:'/assets/ghalib.webp',credit:'Archival portrait of Ghalib, 1868',source:'https://commons.wikimedia.org/wiki/File:A_print_of_what_apparently_the_only_photo_taken_of_Galib.jpg'};
 export const byId = Object.fromEntries(catalog.map(entry => [entry.id,entry]));

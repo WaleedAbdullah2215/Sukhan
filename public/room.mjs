@@ -93,7 +93,7 @@ export function createRoom({render, profile, api, announce, openSheet, closeShee
         '<div class="learning-actions">'+[
           ['focus-query','Look up a word','book'],['ask-shair','Explain a shair','search'],
           ['voice','Something I heard','mic'],['image','Read a screenshot','image'],
-          ['flash','Learn a word','layers','0'],['random','Surprise me','shuffle']
+          ['flash','Learn a word','layers','0'],['daily-jump','More poetry','shuffle']
         ].map(([id,label,symbol,value])=>'<button type="button" data-action="'+id+'" data-value="'+(value || '')+'">'+glyph(symbol)+'<span>'+label+'</span></button>').join('')+'</div><div class="garden-link">'+action('book','Our 100 Days of Poetry','text-button')+' '+action('garden','Little Poetry Garden','text-button')+'</div><details class="poetry-basics"><summary>What is a shair?</summary><p>A shair is a pair of poetic lines that form a thought together. A ghazal is a poem made of several ashaar. Its couplets often stand on their own, with a shared rhyme and sometimes a repeated phrase.</p></details>':
         '<div class="studio-strip"><span>'+glyph('book')+' Your poetry desk</span>'+action('anthology','All-time favorites','outline')+action('book','Our 100 Days of Poetry','outline')+'<a class="outline" href="#our-sukhan">Daily selections</a></div>')+'</section>';
   }

@@ -92,6 +92,13 @@ h3{font-size:30px;letter-spacing:-.023em}
 .poetry-card-actions{display:flex;gap:8px}
 .poetry-card-actions .icon-button{min-width:44px;min-height:44px}
 .daily-listen{min-height:44px}
+.poetry-filters{display:flex;flex-wrap:wrap;gap:10px;margin-block:0 14px}
+.poetry-filter{display:grid;flex:1 1 136px;gap:5px;color:var(--muted);font-size:.84rem;min-width:0}
+.poetry-filter select{width:100%;min-height:44px;font-size:1rem;color:var(--ink)}
+.daily-edition{min-width:0}
+.daily-edition .poetry-card{min-height:270px}
+.daily-next{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;flex-wrap:wrap}
+#daily-page{scroll-margin-top:16px}
 .poetry-card .daily-listen{background:#5d2530bb;color:#f4dfc0;border-color:#c4937670}
 .letter-listen{display:flex;justify-content:center;margin-block:8px 12px}
 .is-saved svg{fill:currentColor}
