@@ -16,6 +16,7 @@ const paths = {
   close:'<path d="m5 5 14 14M19 5 5 19"/>',
   spark:'<path d="M12 2.5c.7 6 3.5 8.8 9.5 9.5-6 .7-8.8 3.5-9.5 9.5-.7-6-3.5-8.8-9.5-9.5 6-.7 8.8-3.5 9.5-9.5Z"/>',
   bookmark:'<path d="M6 4h12v17l-6-4-6 4z"/>',
+  heart:'<path d="M20.7 8.8c0 4.4-8.7 10-8.7 10s-8.7-5.6-8.7-10a4.6 4.6 0 0 1 8.7-2 4.6 4.6 0 0 1 8.7 2Z"/>',
   book:'<path d="M12 6.5C8.7 4 6.4 4 3 5v14c3.4-1 5.7-1 9 1.5 3.3-2.5 5.6-2.5 9-1.5V5c-3.4-1-5.7-1-9 1.5zm0 0v14"/>',
   sound:'<path d="M3 9h4l5-4v14l-5-4H3zM16 9a4 4 0 0 1 0 6m2.5-8.5a7.5 7.5 0 0 1 0 11"/>',
   clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
@@ -26,4 +27,4 @@ const paths = {
   shuffle:'<path d="M3 6h3c4 0 7 12 12 12h3m-4-4 4 4-4 4M3 18h3c4 0 7-12 12-12h3m-4-4 4 4-4 4"/>',
   layers:'<path d="m12 3 9 5-9 5-9-5zm-9 9 9 5 9-5m-18 4 9 5 9-5"/>'
 };
-export const icon = (name, size=20) => '<svg aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">'+(paths[name] || '')+'</svg>';
+export const icon = (name, size=20) => '<svg aria-hidden="true"'+(['arrow','chevron','diagonal'].includes(name)?' data-directional':'')+' width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">'+(paths[name] || '')+'</svg>';

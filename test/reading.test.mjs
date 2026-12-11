@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { dailyDeck, selectVerses } from '../public/reading.mjs';
-import { moodForQuery, lookup } from '../public/search.mjs';
+import { moodForQuery, formForQuery, lookup } from '../public/search.mjs';
 import { practiceQuestion, markPractice, practiceStreak, baitOpening, baitChoices, chainLetter } from '../public/practice.mjs';
 import { speechChunks } from '../public/personal-voice.mjs';
 
@@ -14,6 +14,8 @@ test('the daily deck exhausts unique local verses and changes with the reader’
   assert.ok(selectVerses({era:'classical',form:'qita'}).length);
   assert.equal(selectVerses({poet:'allama-iqbal',form:'rubai'}).length,2);
   assert.equal(moodForQuery("a couplet about waiting for someone who won't come")[0],'Intezaar');
+  assert.equal(formForQuery('show me a nazm about home'),'nazm');
+  assert.equal(formForQuery('رباعی'),'rubai');
   assert.equal(lookup('tum meray pas hotey ho').entry.id,'tum-mere-paas');
 });
 

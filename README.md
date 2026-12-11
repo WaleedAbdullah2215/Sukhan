@@ -17,6 +17,14 @@ Open **http://127.0.0.1:3000**. Try **Hijr**, **سرِ آئینہ**, **Dil e nad
 
 For a phone, serve the app on an HTTPS origin. On iPhone, open it in Safari and use **Share → Add to Home Screen**. In a compatible Android browser, use **Install app** or the browser’s home-screen menu. Service workers and several device features require HTTPS on phones. The service worker installs its offline assets on the first successful visit.
 
+## Reading and practice
+
+- **Home → The Daily Page.** Tap **More poetry** to read through the current selection immediately. Use **Mood** and **Form** to pick from the local catalog. The reading room’s scheduled anthology letters follow their own delivery rules.
+- **Search.** Try a half-remembered line in Urdu or Roman Urdu, or ask for “a couplet about waiting.” **Browse poetry** also filters by poet and era.
+- **Reading mode and Words.** Swipe, use the arrow keys, or tap **Previous** and **Next** between selections. Tap an Urdu word for its meaning and any linked verses. Use **Settings** for Midnight, Urdu navigation, text size, and line spacing.
+- **Discover → Recitations.** Listen to [35 ghazals read by Ahkam for LibriVox](https://librivox.org/selected-ghazals-of-ghalib-by-mirza-ghalib) or open the [Jashn-e-Rekhta tarannum performance](https://www.youtube.com/watch?v=f0siXm5MpwA).
+- **Library and Learn.** Keep a currently reading list and a private local journal. Export a JSON backup or use the print dialog to save a PDF. Poetry and word cards offer 1080 × 1920 PNGs for Stories and statuses. From **Words → Learn and play**, practice meanings or finish a shair and build a daily streak, or play Bait Bazi against Sukhan’s local catalog.
+
 ## Online assistance
 
 ```sh
@@ -25,7 +33,7 @@ cp .env.example .env
 
 To use Gemini at $0, create an API key in [Google AI Studio](https://aistudio.google.com/apikey) for an eligible **Free Tier** project with Cloud Billing disabled. Put it in the server’s `.env` as `GEMINI_API_KEY` and restart. On Render, add the same variable in **Environment** and choose **Save and deploy**. Leave `AI_API_KEY` empty for the free setup. The default model is [`gemini-3.1-flash-lite`](https://ai.google.dev/gemini-api/docs/pricing#gemini-3.1-flash-lite). The project’s free quota applies to text, image and audio requests. Google may use Free Tier requests to improve its products. Keep the key in server environment settings and out of Git.
 
-**Search** asks Rowa’s AI Assistant for an explanation and keeps any matching catalog entry with its editorial sources. Choose **Catalog only** to look up a word locally. Word results include exact matches in Sukhan and a link to Rekhta’s online couplet search. **Ask Rowa’s AI Assistant** sends a direct question, the photo button can transcribe or answer a question about a photo, and the microphone records up to 25 seconds for transcription on HTTPS or localhost. Transcripts are editable. Shortcut links send queries to the assistant only when enabled in Settings.
+**Search** shows a confident catalog match immediately while Rowa’s AI Assistant prepares an explanation. Choose **Catalog only** for local lookup. Word results include matching verses in Sukhan and a link to Rekhta’s online couplet search. **Ask Rowa’s AI Assistant** sends a direct question, the photo button can transcribe or answer a question about a photo, and the microphone records up to 25 seconds for transcription on HTTPS or localhost. Transcripts are editable. Shortcut links send queries to the assistant only when enabled in Settings.
 
 If the live service at `/api/status` reports `"ai": false`, check **Environment** on the exact Render web service that serves your app. Use the case-sensitive name `GEMINI_API_KEY` for new setups. Sukhan also accepts `Gemini_API_Key`, used on the existing Render service, and `GOOGLE_API_KEY`. Paste the full key as the value and choose **Save and deploy**. The status endpoint confirms the presence of a key. A question to Rowa’s AI Assistant checks whether Google accepts it.
 

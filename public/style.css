@@ -602,3 +602,41 @@ button,.nav-link {touch-action:manipulation}
   #print-library p,#print-library blockquote{white-space:pre-wrap;overflow-wrap:anywhere}
   #print-library .ur{font-size:17pt;line-height:2.3}
 }
+
+/* Midnight uses blue ink with warm paper-colored text. */
+:root[data-theme=dark],:root[data-profile=reader][data-theme=dark]{
+  --paper:#111b30;--surface:#19263e;--ink:#fff1df;--muted:#cdc7ce;
+  --line:#4e5a70;--accent:#f5c5c4;--accent-tint:#33394f;--gold:#e5c089;
+  --action:#f3c2c3;--action-ink:#282038;--plate:#43435d;
+}
+.sample-dark .palette-page{background:#17253e;color:#fcf0dc}
+.head-actions{justify-self:end;display:flex;align-items:center;gap:7px}
+.head-actions .icon-button{width:44px;height:44px}
+.mobile-room,.mobile-settings{display:none}
+.desktop-nav{gap:clamp(12px,2vw,28px)}
+:root[dir=rtl] [data-directional]{transform:scaleX(-1)}
+:root[dir=rtl] .search-form{text-align:start;padding-inline-start:12px}
+:root[dir=rtl] .chip svg{margin-inline:0 4px}
+.nav-link span[lang=ur]{font-family:Nastaliq,serif;line-height:1.65;font-size:1.02em}
+.verse.ur{line-height:var(--urdu-leading,2.25)}
+.poetry-card .verse{font-size:calc(var(--urdu-scale,1) * clamp(1.3rem,4.1vw,2.25rem))}
+.reading-slider input{inline-size:min(49%,170px);min-block-size:44px;accent-color:var(--accent)}
+.reading-preview{font-size:calc(1.35rem * var(--urdu-scale,1));line-height:var(--urdu-leading,2.25);padding:8px;margin:6px 0;border-block:1px solid var(--line);text-align:center;color:var(--accent)}
+.favorite.just-saved svg{animation:save-heart 340ms var(--ease-reveal) both}
+@keyframes save-heart{0%{transform:scale(.8)}55%{transform:scale(1.28)}100%{transform:scale(1)}}
+.startup svg{display:block;margin:auto;color:var(--gold);overflow:visible}
+.startup svg path{stroke-width:1.7;stroke-dasharray:100;animation:draw-sukhan 900ms var(--ease-reveal) both}
+.startup-stroke{display:block;width:140px;height:2px;border-radius:2px;background:var(--gold);margin:0 auto;transform-origin:100% 50%;animation:draw-line 800ms var(--ease-reveal) both}
+@keyframes draw-sukhan{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
+@keyframes draw-line{from{transform:scaleX(.02)}to{transform:scaleX(1)}}
+@media(max-width:680px){
+  .head-actions .mobile-room,.head-actions .mobile-settings{display:inline-grid}
+  .head-actions .appearance{display:none}
+  .mobile-nav{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .mobile-nav .nav-link{font-size:.76rem;line-height:1.25}
+  .mobile-nav .nav-link[aria-current=page]{color:var(--accent);font-weight:750}
+  .mobile-nav .nav-link[aria-current=page] svg{filter:drop-shadow(0 1px 3px var(--plate))}
+  .search-form .primary{width:44px}
+  .search-form .icon-button{width:38px;height:44px}
+  .poetry-card .card-foot .actions{gap:4px}
+}

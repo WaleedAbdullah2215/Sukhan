@@ -62,17 +62,21 @@ export function createRoom({render, profile, api, announce, openSheet, closeShee
     const current=++generation;
     loading=true;
     try {
-      const response=await fetch('/api/private/workspace',{cache:'no-store',signal:AbortSignal.timeout(6000)});
+      const response=await fetch('/api/private/workspace',{cache:'no-store',signal:AbortSignal.timeout(18000)});
       if (current!==generation) return;
       if (response.ok) {
         const value=await response.json();
         if (current===generation) update(value);
       }
-      else {
+      else if ([401,404].includes(response.status)) {
         update(null);
         message=response.status===404?'This deployment has no private room configured.':'';
+      } else throw new Error('Workspace unavailable');
+    } catch {
+      if (current===generation) {
+        message=navigator.onLine===false?'Connect to the internet to open the reading room.':'The reading room is taking longer to open. Try again in a moment.';
       }
-    } catch { if (current===generation) { update(null); message='The private room is unavailable offline.'; } }
+    }
     finally { if (current===generation) { loading=false; render(); } }
   }
   const intro = () => '<div class="room-copy"><div class="kicker">OUR SUKHAN</div><h1>Some words are<br>meant for us.</h1><p>A private reading room for daily poetry, notes, and words to remember.</p></div>';
@@ -178,12 +182,16 @@ export function createRoom({render, profile, api, announce, openSheet, closeShee
         '<div class="actions">'+action('edit','Edit','outline',entry.id)+(index?action('move','Move up','outline',entry.id):'')+action('remove','Remove','text-button',entry.id)+'</div></li>').join('')+'</ol>':'<p class="muted">Add the first shair to your collection.</p>')+'</section>';
   }
   function view() {
-    if (loading && !data) return '<section class="private-gate" aria-busy="true">'+intro()+'<p>Opening the reading room…</p></section>';
+    if (loading && !data) return '<section class="startup" role="status" aria-busy="true"><div class="ur" dir="rtl" lang="ur">سخن</div>'+
+      '<p>Every word, a world within.</p><span class="startup-stroke" aria-hidden="true"></span></section>';
     if (!data) return '<section class="private-gate">'+intro()+'<form class="result" data-room-form="signin"><h2>Enter the reading room</h2>'+
       '<label class="room-field">Private access key<input class="field" name="key" type="password" maxlength="256" required autocomplete="current-password"></label>'+
-      '<p class="muted" role="status">'+esc(message)+'</p><button class="primary">Continue</button></form></section>';
+      '<p class="muted" role="status">'+esc(message)+'</p><button class="primary">Continue</button>'+
+      (message?action('retry-room','Try again','text-button'):'')+'</form></section>';
     const letter=data.letters.find(item=>letterKey(item)===selected);
-    const back=shelf==='Book'&&letter?action('book','← Book cover','text-button'):letter?action('back','← Letter archive','text-button'):shelf?action('back','← Reading room','text-button'):'<a href="#home" class="text-button">← Back to your world</a>';
+    const arrow=document.documentElement.dir==='rtl'?'→ ':'← ';
+    const back=shelf==='Book'&&letter?action('book',arrow+'Book cover','text-button'):letter?action('back',arrow+'Letter archive','text-button'):
+      shelf?action('back',arrow+'Reading room','text-button'):'<a href="#home" class="text-button">'+arrow+'Back to your world</a>';
     const html='<div class="our-room"><div class="room-toolbar">'+back+action('signout','Sign out','text-button')+'</div>'+
       (shelf?(shelf==='Garden'?garden():shelf==='Book'?bookView(letter):anthology()):letter?letterView(letter):
         '<div class="room-banner">'+intro()+'</div>'+(data.role==='reader'?envelope(data.letters.find(item=>item.day===data.day)):editor())+archive())+'</div>';
@@ -227,6 +235,7 @@ export function createRoom({render, profile, api, announce, openSheet, closeShee
     button.disabled=true;
     try {
       switch (id) {
+        case 'retry-room': await refresh(); break;
         case 'open': {
           if (!current) break;
           const card=button.closest('.stationery');

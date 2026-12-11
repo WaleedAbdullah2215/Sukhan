@@ -84,11 +84,21 @@ const moodWords={
 
 export function moodForQuery(value) {
   const query=normalize(value);
-  if (!/(?:\b(?:about|feeling|poetry|couplet|verse|shayari|shair|poem)\b|(?:پر|کے بارے میں) (?:شعر|شاعری))/u.test(query)) return null;
+  if (!/(?:\b(?:about|feeling|poetry|couplet|verse|shayari|shair|poem|ghazal|nazm|rubai|qita)\b|(?:پر|کے بارے میں) (?:شعر|شاعری))/u.test(query)) return null;
   const exact=findTopic(value);
   if (exact) return exact;
   const match=Object.entries(moodWords).find(([,terms])=>terms.some(term=>(' '+query+' ').includes(' '+term+' ')));
   return match?topics.find(([label])=>label===match[0]):null;
+}
+
+export function formForQuery(value) {
+  const query=normalize(value);
+  if (/^(?:ghazals?|غزل|غزلیں)$/u.test(query)) return 'ghazal';
+  if (/^(?:nazms?|نظم|نظمیں)$/u.test(query)) return 'nazm';
+  if (/^(?:rubai|rubaai|rubaiyat|رباعی|رباعیات)$/u.test(query)) return 'rubai';
+  if (/^(?:qita|qataat|قطعہ|قطعات)$/u.test(query)) return 'qita';
+  const request=/^(?:(?:show|give|find|recommend) (?:me )?|(?:a|some) )(?:(?:a|some) )?(ghazals?|nazms?|rubaais?|qita)(?:\s|$)/u.exec(query);
+  return request?formForQuery(request[1].replace(/rubaais?$/u,'rubai')):'';
 }
 
 export function versesContaining(word) {

@@ -1,5 +1,5 @@
 import { words, poems, poets, references, topics, catalog, byId } from './catalog.mjs';
-import { lookup, normalize, findTopic, moodForQuery, versesContaining } from './search.mjs';
+import { lookup, normalize, findTopic, moodForQuery, formForQuery, versesContaining } from './search.mjs';
 import { icon } from './icons.mjs';
 import { load, persist, storageKey, record, saveEntry, removeSaved } from './storage.mjs';
 import { openCard } from './card.mjs';
@@ -35,22 +35,43 @@ const dailyWords=words.filter(entry=>wordVerses(entry).length && !entry.title.in
 const dailyWord=dailyWords[day%dailyWords.length];
 const dailyPoet=poets[day%poets.length];
 const nav=[['home','Home'],['discover','Discover'],['our-sukhan','Our Sukhan'],['library','Library'],['words','Words'],['settings','Settings']];
+const mobileNav=[['home','Home','home'],['discover','Search','search'],['library','Library','library'],['words','Words','book']];
 const labels={word:'Word',...Object.fromEntries(forms),poet:'Poet',question:'Literary question'};
 const assistantName='Rowa’s AI Assistant';
 const askAssistant='Ask '+assistantName;
 const assistantThinking=assistantName+' is thinking…';
 const readingScripts=[['all','All'],['urdu','Urdu'],['roman','Roman Urdu'],['translation','Translation']];
 const voiceClips=new Map();
+const searchExamples=['Type a line you half remember','A couplet about waiting','A line about the moon and loneliness','Dil-e-nadaan tujhe hua kya hai'];
+let searchExample=0;
+const urduLabels={
+  Home:'گھر',Search:'تلاش',Discover:'دریافت',Library:'کتب خانہ',Words:'الفاظ',Settings:'ترتیبات','Our Sukhan':'ہمارا سخن',
+  'The Daily Page':'آج کا ورق','More poetry':'مزید شاعری','Start again':'دوبارہ شروع کریں',Listen:'سنیں',
+  'Listen in Urdu':'اردو میں سنیں','Listen to the shair':'شعر سنیں','Read full screen':'پورے پردے پر پڑھیں',
+  'Reading mode':'مطالعہ','Close reading mode':'مطالعہ بند کریں',Previous:'پچھلا',Next:'اگلا',
+  Interpretation:'تشریح',Translation:'ترجمہ',Urdu:'اردو','Roman Urdu':'رومن اردو',All:'سب',
+  'Browse poetry':'شاعری دیکھیں','Any mood':'ہر کیفیت','All forms':'تمام اصناف','All poets':'تمام شاعر','All eras':'تمام ادوار',
+  Mood:'کیفیت',Form:'صنف',Poet:'شاعر',Era:'دور','Word story':'لفظ کی کہانی','Pronounce':'تلفظ سنیں',
+  'Make a poetry card':'شاعری کا کارڈ بنائیں','Your Library':'آپ کا کتب خانہ','Currently reading':'زیرِ مطالعہ',
+  Journal:'روزنامچہ',Learn:'سیکھیں',Midnight:'نصف شب','Save to library':'کتب خانے میں محفوظ کریں','Remove from library':'کتب خانے سے ہٹائیں',
+  'Type a line you half remember':'کوئی ادھورا یاد آیا مصرع لکھیں','Search poetry…':'شاعری تلاش کریں…'
+};
+const translated=label=>state.settings.interface==='urdu'&&Object.hasOwn(urduLabels,label)?urduLabels[label]:label;
 const escape=value=>String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const ur=(value,cls='')=>'<span dir="rtl" lang="ur" class="ur '+cls+'">'+escape(value)+'</span>';
-const btn=(action,label,look='outline',symbol='',value='')=>'<button type="button" class="'+look+'" data-action="'+action+'" data-value="'+escape(value)+'">'+(symbol?icon(symbol,17):'')+escape(label)+'</button>';
+const btn=(action,label,look='outline',symbol='',value='')=>'<button type="button" class="'+look+'" data-action="'+action+'" data-value="'+escape(value)+'">'+(symbol?icon(symbol,17):'')+escape(translated(label))+'</button>';
 const mini=(action,label,symbol,value='',saved=false)=>'<button type="button" class="icon-button'+(saved?' is-saved':'')+'" aria-label="'+escape(label)+'" title="'+escape(label)+'" data-action="'+action+'" data-value="'+escape(value)+'">'+icon(symbol,18)+'</button>';
 const entryFor=id=>Object.hasOwn(byId,id) ? byId[id] : state.saved[id]?.entry || Object.values(state.history).find(row=>row.entry.id===id)?.entry || (active?.id===id?active:null);
-const favorite=entry=>mini('favorite',state.saved[entry.id]?'Remove from library':'Save to library','bookmark',entry.id,!!state.saved[entry.id]);
-const listTitle=(label,inner='')=>'<div class="section-head"><h2>'+escape(label)+'</h2>'+inner+'</div>';
+const favorite=entry=>{
+  const saved=Boolean(state.saved[entry.id]);
+  const label=translated(saved?'Remove from library':'Save to library');
+  return '<button type="button" class="icon-button favorite'+(saved?' is-saved':'')+'" data-action="favorite" data-value="'+escape(entry.id)+
+    '" aria-pressed="'+saved+'" aria-label="'+escape(label)+'" title="'+escape(label)+'">'+icon('heart',18)+'</button>';
+};
+const listTitle=(label,inner='')=>'<div class="section-head"><h2>'+escape(translated(label))+'</h2>'+inner+'</div>';
 const source=(url,label)=>url?.startsWith('https://')?'<a class="source" href="'+escape(url)+'" rel="noopener noreferrer" target="_blank">'+escape(label)+' ↗</a>':'';
 const hint=(title,message)=>'<div class="empty"><strong>'+escape(title)+'</strong><p>'+escape(message)+'</p></div>';
-const heading=(title,message='')=>'<div class="page-head"><h1>'+escape(title)+'</h1>'+(message?'<p>'+escape(message)+'</p>':'')+'</div>';
+const heading=(title,message='')=>'<div class="page-head"><h1>'+escape(translated(title))+'</h1>'+(message?'<p>'+escape(message)+'</p>':'')+'</div>';
 
 const room=createRoom({
   render:()=>{ if (page==='our-sukhan' || ['home','results','library','learn','words'].includes(page) && document.activeElement?.id!=='query') render(); },
@@ -84,9 +105,17 @@ function commit() {
 function theme() {
   const dark=state.settings.theme==='dark' || state.settings.theme==='system' && matchMedia('(prefers-color-scheme: dark)').matches;
   document.documentElement.dataset.theme=dark?'dark':'light';
+  document.documentElement.dir=state.settings.interface==='urdu'?'rtl':'ltr';
   document.documentElement.style.setProperty('--urdu-scale',state.settings.urduSize);
-  document.querySelector('meta[name="theme-color"]').content=dark?(role==='reader'?'#211725':'#1d1721'):(role==='reader'?'#fbf1ed':'#f8f0e7');
+  document.documentElement.style.setProperty('--urdu-leading',state.settings.urduSpacing);
+  document.querySelector('meta[name="theme-color"]').content=dark?'#111b30':(role==='reader'?'#fbf1ed':'#f8f0e7');
   document.querySelector('.appearance').innerHTML=icon(dark?'sun':'moon',19);
+  const roomLink=document.querySelector('.mobile-room');
+  const settingsLink=document.querySelector('.mobile-settings');
+  roomLink.innerHTML=icon('our-sukhan',19);
+  roomLink.setAttribute('aria-label',translated('Our Sukhan'));
+  settingsLink.innerHTML=icon('settings',19);
+  settingsLink.setAttribute('aria-label',translated('Settings'));
 }
 function navigate(name) {
   if (location.hash!=='#'+name) location.hash=name;
@@ -103,12 +132,12 @@ function startPage(name) {
 }
 function searchForm(examples=false) {
   return '<div class="search-wrap"><form class="search-form" id="search-form" role="search">'+icon('search',21)+
-    '<input id="query" name="query" type="search" dir="auto" autocomplete="off" maxlength="500" required aria-label="Search a word, a shair, or a feeling" placeholder="Search poetry…" value="'+escape(page==='results'?queryText:'')+'">'+
+    '<input id="query" name="query" type="search" dir="auto" autocomplete="off" maxlength="500" required aria-label="Search a word, a shair, or a feeling" placeholder="'+escape(translated(examples && state.settings.interface==='english'?searchExamples[searchExample]:'Search poetry…'))+'" value="'+escape(page==='results'?queryText:'')+'">'+
     mini('voice','Dictate in Urdu','mic')+mini('image','Search a photo','image')+
-    '<button type="submit" class="primary" aria-label="Search with '+assistantName+'" aria-describedby="search-privacy"><span>Search</span>'+icon('arrow',16)+'</button></form>'+
+    '<button type="submit" class="primary" aria-label="Search with '+assistantName+'" aria-describedby="search-privacy"><span>'+translated('Search')+'</span>'+icon('arrow',16)+'</button></form>'+
     '<div class="search-scope"><span id="search-privacy">Search with '+assistantName+'.</span>'+btn('catalog-search','Catalog only','text-button')+'</div>'+
     '<div class="examples">'+btn('ask-ai',askAssistant,'chip ai-trigger','spark')+
-    (examples?'<span>Try</span>'+[['Hijr','Hijr'],['Gawara','Gawara'],['Dil-e-nadaan…','Dil e nadan tujhe hua kya hai']].map(([title,query])=>btn('search',title,'chip','',query)).join('')+btn('paste','Paste','chip','copy'):'')+'</div></div>';
+    (examples?['Ishq','Intezaar','Watan'].map(mood=>btn('topic',mood,'chip','',mood)).join('')+btn('paste','Paste','chip','copy'):'')+'</div></div>';
 }
 function poetryCard(entry,label='Shair of the day') {
   return '<article class="poetry-card"><div class="card-top"><div class="kicker">'+icon('book',15)+' '+label+'</div><div class="poetry-card-actions">'+
@@ -117,8 +146,8 @@ function poetryCard(entry,label='Shair of the day') {
     '<div class="actions">'+btn('reading','Read full screen','text-button','book',entry.id)+btn('entry','Interpretation','text-button','arrow',entry.id)+'</div></div></article>';
 }
 function filterSelect(group,name,label,value,choices) {
-  return '<label class="poetry-filter"><span>'+label+'</span><select class="field" data-'+group+'="'+name+'">'+
-    choices.map(([key,title])=>'<option value="'+escape(key)+'"'+(key===value?' selected':'')+'>'+escape(title)+'</option>').join('')+'</select></label>';
+  return '<label class="poetry-filter"><span>'+escape(translated(label))+'</span><select class="field" data-'+group+'="'+name+'">'+
+    choices.map(([key,title])=>'<option value="'+escape(key)+'"'+(key===value?' selected':'')+'>'+escape(translated(title))+'</option>').join('')+'</select></label>';
 }
 const moods=topics.map(([id,,label])=>[id,id+' · '+label]);
 function dailyReading() {
@@ -219,7 +248,7 @@ function readingText(entry) {
 }
 function scriptsBar() {
   return '<div class="tabs script-options" aria-label="Reading script">'+readingScripts.map(([id,label])=>
-    '<button type="button" class="chip" data-action="reading-script" data-value="'+id+'" aria-pressed="'+(state.settings.readingView===id)+'">'+label+'</button>').join('')+'</div>';
+    '<button type="button" class="chip" data-action="reading-script" data-value="'+id+'" aria-pressed="'+(state.settings.readingView===id)+'">'+escape(translated(label))+'</button>').join('')+'</div>';
 }
 function readingView() {
   const index=readerDeck.indexOf(readerEntry);
@@ -347,7 +376,7 @@ function followupListen() {
   return followup.startsWith(prefix)?btn('listen-meaning','Listen to the answer','text-button','sound',followup.slice(prefix.length)):'';
 }
 function results() {
-  if (pending) return searchForm()+'<div class="reading result"><p class="request-status" role="status" data-pending="true">'+assistantThinking+'</p><div aria-hidden="true"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>'+
+  if (pending) return searchForm()+'<div class="reading result"><p class="request-status" role="status">'+assistantThinking+'</p><div aria-hidden="true"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>'+
     (noMatch?.matches?.length?listTitle('Possible matches')+noMatch.matches.map(entry=>entryRow(entry)).join(''):'')+'</div>';
   if (active) return searchForm()+resultEntry(active);
   const urduQuery=/\p{Script=Arabic}/u.test(queryText);
@@ -489,15 +518,21 @@ function setting(key,label,description,options) {
     (options?'<select class="field" data-setting="'+key+'">'+options.map(([id,name])=>'<option value="'+id+'"'+(String(value)===id?' selected':'')+'>'+name+'</option>').join('')+
     '</select>':'<input type="checkbox" data-setting="'+key+'"'+(value?' checked':'')+'>')+'</label>';
 }
+function readingSlider(key,label,min,max,step) {
+  return '<label class="settings-row reading-slider"><span><strong>'+escape(label)+'</strong></span>'+
+    '<input type="range" data-setting="'+key+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+escape(state.settings[key])+'"></label>';
+}
 function settings() {
-  const appearances=[['system','Match device','settings'],['light','Daylight','sun'],['dark','After dark','moon']];
+  const appearances=[['system','Match device','settings'],['light','Daylight','sun'],['dark','Midnight','moon']];
   return '<header class="settings-heading"><h1>Settings</h1><p>Set the pace and light of your reading room.</p></header><div class="preferences-layout">'+
     '<section class="result appearance-panel"><h2>Appearance</h2><div class="appearance-options" aria-label="Reading room appearance">'+appearances.map(([id,label,symbol])=>
-      '<button class="appearance-option sample-'+id+'" data-action="set-theme" data-value="'+id+'" aria-pressed="'+(state.settings.theme===id)+'"><span class="palette-page" aria-hidden="true"><span class="ur">سخن</span></span><span>'+icon(symbol,16)+label+'</span></button>').join('')+'</div></section>'+
+      '<button class="appearance-option sample-'+id+'" data-action="set-theme" data-value="'+id+'" aria-pressed="'+(state.settings.theme===id)+'"><span class="palette-page" aria-hidden="true"><span class="ur">سخن</span></span><span>'+icon(symbol,16)+translated(label)+'</span></button>').join('')+'</div></section>'+
     '<section class="result preference-panel"><h2>Reading</h2>'+
+    setting('interface','Layout and navigation','Urdu mirrors the layout and translates the main navigation.',[['english','English'],['urdu','اردو']])+
     setting('language','Quick meaning language','Choose the default where a translation is available.',[['english','English'],['roman','Roman Urdu']])+
     setting('depth','Explanation depth','Choose the section you open first.',[['quick','Quick Meaning'],['detailed','Detailed Meaning'],['deep','Deep Interpretation']])+
-    setting('urduSize','Urdu text size','Adjust Nastaliq in entry views.',[['0.9','Compact'],['1','Standard'],['1.2','Large'],['1.4','Extra large']])+
+    readingSlider('urduSize','Urdu text size',.85,1.65,.05)+readingSlider('urduSpacing','Urdu line spacing',1.8,3,.05)+
+    '<p class="reading-preview ur" dir="rtl" lang="ur">ہر لفظ، ایک دنیا<br>ہر شعر، ایک نئی آواز</p>'+
     setting('roman','Show transliteration','Display Roman Urdu under poems.')+'</section>'+
     '<section class="result preference-panel"><h2>Read aloud</h2><p>Hear a new Urdu line in Waleed’s voice.</p>'+
     btn('listen-test','Try Waleed’s voice','outline','sound')+'</section>'+
@@ -512,9 +547,13 @@ function settings() {
     '<div class="actions">'+btn('copy-link','Copy shortcut URL','outline','copy')+(installPrompt?btn('install','Install Sukhan','primary','plus'):'')+'</div></section></div><div class="secondary-search">'+searchForm()+'</div>';
 }
 function render() {
-  const navHTML=nav.map(([value,label])=>'<a class="nav-link" href="#'+value+'"'+(page===value?' aria-current="page"':'')+'>'+icon(value,17)+label+'</a>').join('');
-  document.querySelector('#desktop-nav').innerHTML=navHTML;
-  document.querySelector('#mobile-nav').innerHTML=navHTML;
+  const navHTML=items=>items.map(([value,label,symbol])=>{
+    const current=page===value || value==='discover'&&page==='results' || value==='words'&&page==='learn';
+    return '<a class="nav-link" href="#'+value+'"'+(current?' aria-current="page"':'')+'>'+
+      icon(symbol || value,17)+'<span'+(translated(label)!==label?' lang="ur"':'')+'>'+escape(translated(label))+'</span></a>';
+  }).join('');
+  document.querySelector('#desktop-nav').innerHTML=navHTML(nav);
+  document.querySelector('#mobile-nav').innerHTML=navHTML(mobileNav);
   main.classList.toggle('subpage',page!=='home');
   document.documentElement.toggleAttribute('data-reading',page==='reader');
   const view={home,discover,library,words:wordsPage,learn:learnPage,reader:readingView,settings,results,'our-sukhan':room.view};
@@ -524,14 +563,17 @@ function render() {
   if (scene && scene!==nextScene && !reducedMotion.matches) {
     sceneAnimation?.cancel();
     const target=page==='results'?main.querySelector('.reading'):page==='reader'?main.querySelector('.reader-plate'):main;
-    sceneAnimation=reveal(target,'--motion-page');
+    sceneAnimation=reveal(target,'--motion-page',page==='reader');
   }
   scene=nextScene;
 }
-function reveal(target,duration) {
+function reveal(target,duration,pageTurn=false) {
   if (!target || reducedMotion.matches) return;
   const styles=getComputedStyle(document.documentElement);
-  return target.animate([{opacity:.24,transform:'translateY(9px)'},{opacity:1,transform:'translateY(0)'}],
+  const direction=document.documentElement.dir==='rtl'?-1:1;
+  return target.animate(pageTurn?
+    [{opacity:.45,transform:'perspective(900px) rotateY('+direction*4+'deg)'},{opacity:1,transform:'none'}]:
+    [{opacity:.24,transform:'translateY(9px)'},{opacity:1,transform:'translateY(0)'}],
     {duration:parseFloat(styles.getPropertyValue(duration)),easing:styles.getPropertyValue('--ease-reveal').trim()});
 }
 function enterResult(entry,replacingSearch=false) {
@@ -576,7 +618,10 @@ async function runSearch(raw,online=true) {
   if (!normalize(query)) return announce('Enter a word or a line of poetry.');
   const local=lookup(query);
   const mood=moodForQuery(query);
-  if (mood && !local.entry) { browseFilters={form:'',poet:'',era:''}; topic=mood[0]; navigate('discover'); return; }
+  const form=formForQuery(query);
+  if ((mood || form) && (!local.entry || form)) {
+    browseFilters={form,poet:'',era:''}; topic=mood?.[0] || ''; navigate('discover'); return;
+  }
   const cached=recentRows().find(([,row])=>row.queries?.some(value=>normalize(value)===normalize(query)) || normalize(row.query)===normalize(query));
   const saved=Object.values(state.saved).find(row=>[row.entry.title,row.entry.urdu].some(value=>normalize(value||'')===normalize(query)));
   const fallback=local.entry || cached?.[1].entry || saved?.entry;
@@ -1126,14 +1171,20 @@ document.addEventListener('click',async event=>{
       break;
     }
     case 'depth': depth=value; render(); requestAnimationFrame(()=>main.querySelector('[data-action="depth"][data-value="'+value+'"]')?.focus({preventScroll:true})); break;
-    case 'favorite':
+    case 'favorite': {
       if (!entry) return;
-      if (state.saved[value]) { removeSaved(state,value); if(commit()) announce('Removed from your library'); }
+      const added=!state.saved[value];
+      if (!added) { removeSaved(state,value); if(commit()) announce('Removed from your library'); }
       else { saveEntry(state,entry); if(commit()) announce('Saved to your library'); }
+      const wasInSheet=dialog.contains(control);
       render();
       if(dialog.open && dialog.dataset.word===value) wordSheet(entry);
       if(dialog.open && dialog.dataset.flash!=='') flash(Number(dialog.dataset.flash),dialog.dataset.reveal==='true');
+      const target=[...(wasInSheet?dialog:main).querySelectorAll('[data-action="favorite"]')].find(button=>button.dataset.value===value);
+      target?.focus({preventScroll:true});
+      if (added) target?.classList.add('just-saved');
       break;
+    }
     case 'paste':
       try { const text=await navigator.clipboard.readText(); if(text) putQuery(text); else announce('Clipboard is empty.'); }
       catch { document.querySelector('#query').focus(); announce('Paste into the search field using your keyboard.'); }
@@ -1298,6 +1349,16 @@ document.addEventListener('change',event=>{
   state.settings[key]=event.target.type==='checkbox'?event.target.checked:event.target.value;
   commit();
   theme();
+  if (key==='interface') {
+    render();
+    main.querySelector('[data-setting="interface"]')?.focus({preventScroll:true});
+  }
+});
+main.addEventListener('input',event=>{
+  const field=event.target;
+  if (field.type!=='range') return;
+  const property={urduSize:'--urdu-scale',urduSpacing:'--urdu-leading'}[field.dataset.setting];
+  if (property) document.documentElement.style.setProperty(property,field.value);
 });
 dialog.addEventListener('input',event=>{
   if (event.target.id==='image-question') event.target.form.querySelector('[type="submit"]').textContent=event.target.value.trim()?'Ask about photo':'Read photo';
@@ -1453,6 +1514,13 @@ function refreshAiCapabilities() {
   return statusRequest;
 }
 refreshAiCapabilities();
+setInterval(()=>{
+  if (page!=='home' || document.hidden || reducedMotion.matches || state.settings.interface==='urdu') return;
+  const field=main.querySelector('#query');
+  if (!field || document.activeElement===field || field.value) return;
+  searchExample=(searchExample+1)%searchExamples.length;
+  field.placeholder=searchExamples[searchExample];
+},6400);
 window.addEventListener('online',refreshAiCapabilities);
 document.addEventListener('visibilitychange',()=>{ if (!document.hidden) refreshAiCapabilities(); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
