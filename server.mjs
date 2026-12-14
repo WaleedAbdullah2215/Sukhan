@@ -1,5 +1,7 @@
 import { createPrivateSpace } from './private-space.mjs';
 import http from 'node:http';
+import { createReadStream } from 'node:fs';
+import { pipeline } from 'node:stream/promises';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,7 +14,27 @@ try { process.loadEnvFile('.env'); } catch (error) { if (error.code !== 'ENOENT'
 
 const root = fileURLToPath(new URL('./public',import.meta.url));
 const voiceEngine = fileURLToPath(new URL('./node_modules/@vocoloco/engine',import.meta.url));
-const mime = {'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.ttf':'font/ttf','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.json':'application/json','.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.txt':'text/plain'};
+const mime = {'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.ttf':'font/ttf','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.json':'application/json','.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.txt':'text/plain','.mp4':'video/mp4'};
+
+// Safari probes the first bytes before starting inline video. Stream only the
+// range requested instead of buffering the entire movie for each seek.
+async function streamMovie(req,res,path,size) {
+  const headers={'Content-Type':'video/mp4','Cache-Control':'public, max-age=604800','Accept-Ranges':'bytes'};
+  const range=req.method==='GET' && /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+  let start=0,end=size-1;
+  if (range) {
+    start=range[1]?Number(range[1]):Math.max(0,size-Number(range[2]));
+    if(range[1] && range[2]) end=Math.min(end,Number(range[2]));
+    if(start>end) {
+      res.writeHead(416,{...headers,'Content-Range':'bytes */'+size});
+      return res.end();
+    }
+    headers['Content-Range']='bytes '+start+'-'+end+'/'+size;
+  }
+  res.writeHead(range?206:200,{...headers,'Content-Length':end-start+1});
+  if (req.method==='HEAD') return res.end();
+  await pipeline(createReadStream(path,{start,end}),res);
+}
 const string = {type:'string'};
 const strings = {type:'array',items:string};
 const resultProperties = {
@@ -226,6 +248,7 @@ export function createServer(config=process.env) {
       if (!path.startsWith(staticRoot+sep) || !mime[extname(path)]) throw new RequestError(404,'Page unavailable.');
       const info=await stat(path).catch(()=>null);
       if (!info?.isFile()) throw new RequestError(404,'Page unavailable.');
+      if (extname(path)==='.mp4') return await streamMovie(req,res,path,info.size);
       const payload=req.method==='HEAD'?undefined:await readFile(path);
       res.writeHead(200,{'Content-Type':mime[extname(path)],'Cache-Control':'no-cache','Content-Length':payload?.length ?? info.size});
       res.end(payload);
