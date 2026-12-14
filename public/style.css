@@ -31,11 +31,6 @@ h3{font-size:30px;letter-spacing:-.023em}
 .appearance{justify-self:end}
 .icon-button:hover,.chip:hover,.outline:hover{border-color:var(--accent);color:var(--accent)}
 .mobile-nav{display:none}
-.hero{text-align:center;padding:49px 0 38px}
-.hero-mark{margin:auto auto 5px;color:var(--gold);display:flex;align-items:center;justify-content:center;gap:13px}
-.hero-mark::before,.hero-mark::after{content:'';width:26px;height:1px;background:var(--gold);opacity:.52}
-.hero h1 em{color:var(--accent);font-weight:500}
-.hero p{color:var(--muted);font-size:15px;margin:13px 0 25px}
 .search-wrap{text-align:center;width:min(710px,100%);margin-inline:auto}
 .search-form{display:flex;gap:6px;align-items:center;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow);border-radius:9px;padding:7px 8px 7px 17px;text-align:left}
 .search-form:focus-within{border-color:var(--gold)}
@@ -45,7 +40,6 @@ h3{font-size:30px;letter-spacing:-.023em}
 .search-form input::placeholder{color:var(--muted);opacity:1}
 .search-scope{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;column-gap:10px;text-align:start;color:var(--muted);font-size:.78rem;padding-inline:4px;margin-top:2px}
 .search-scope .text-button{min-height:36px;padding-block:5px;font-size:inherit;text-decoration:underline;text-underline-offset:3px}
-.hero .search-scope{justify-content:flex-start}
 .lookup-notice{padding:10px 14px;border-inline-start:2px solid var(--accent);color:var(--muted);background:var(--surface)}
 .verse-examples summary{min-height:44px;align-content:center;font-weight:650;cursor:pointer}
 .verse-examples summary .ur{font-size:1.1rem;color:var(--accent);line-height:1.7}
@@ -204,9 +198,6 @@ dialog::backdrop{background:#21141188}
   .desktop-nav{display:none}
   .top-inner{display:flex;justify-content:space-between;min-height:65px}
   .brand-mark{width:40px;height:40px}
-  .hero{padding:32px 0 26px}
-  .hero h1{font-size:clamp(42px,10.2vw,66px)}
-  .hero p{font-size:13px;max-width:330px;margin:12px auto 19px}
   .search-form{padding:6px;gap:3px}
   .search-form>svg{margin-left:4px;width:17px}
   .search-form input{font-size:16px;padding:0 4px}
@@ -242,8 +233,6 @@ dialog::backdrop{background:#21141188}
 :root[data-profile=reader]{--paper:#faf2f1;--surface:#fffaf8;--line:#ead8dc;--accent:#8a4560;--accent-tint:#f5e5eb;--muted:#785d68;--ink:#3f2935}
 :root[data-profile=reader][data-theme=dark]{--paper:#1b151c;--surface:#261c27;--line:#453444;--accent:#f0b6cf;--accent-tint:#402d3e;--muted:#cab0c1;--ink:#f9edf4}
 .personal-home{padding-top:30px}
-.personal-home>h1{font-size:clamp(43px,7vw,77px);margin-bottom:20px}
-.personal-search{margin:24px auto 35px}
 .private-gate,.our-room{max-width:860px;margin:0 auto}
 .private-gate{padding:clamp(25px,7vw,65px) 0;display:grid;grid-template-columns:1.08fr .92fr;gap:clamp(20px,5vw,65px);align-items:center}
 .private-gate .result{padding:23px;margin:0}
@@ -338,13 +327,6 @@ body {font-size:15px;background-image:url('/assets/paper-grain.svg')}
 button,.nav-link {touch-action:manipulation}
 .primary,.outline,.learning-actions button {transition:transform var(--motion-tap) var(--ease-press),background-color var(--motion-tap) linear}
 .primary:active,.outline:active,.learning-actions button:active {transform:scale(.97)}
-.hero {text-align:left;max-width:950px;margin:auto;padding-block:54px 38px}
-.hero h1 {max-width:13ch;font-weight:560;font-size:clamp(3.5rem,8.8vw,7.3rem)}
-.hero h1 em {font-style:normal;color:inherit}
-.hero-mark {justify-content:flex-start;margin:0;color:var(--accent)}
-.hero-mark::before,.hero-mark::after {display:none}
-.hero .search-wrap {margin-inline:0}
-.hero .examples {justify-content:flex-start}
 .poetry-card,.word-card {border-radius:4px 18px 18px 4px}
 .poetry-card {border-inline-start:6px solid #9d6171}
 .word-card {border-inline-start:6px solid var(--accent-tint)}
@@ -352,9 +334,6 @@ button,.nav-link {touch-action:manipulation}
 .topic {border:0;border-radius:0;background:transparent;border-inline-end:1px solid var(--line)}
 .topic:nth-child(4n) {border-inline-end:0}
 .personal-home {max-width:970px;margin-inline:auto}
-.personal-heading {display:flex;justify-content:space-between;align-items:center;gap:8px;padding-block:4px 20px}
-.personal-heading h1 {font-size:clamp(2.75rem,7vw,5.3rem);font-weight:590;text-wrap:balance}
-.personal-heading>.ur {font-size:2rem;color:var(--accent);padding-bottom:.22em}
 .stationery {position:relative;gap:0;border-radius:18px 18px 7px 7px;border-color:var(--line);box-shadow:0 14px 34px #4f253516;grid-template-columns:minmax(260px,1.25fr) minmax(240px,1fr)}
 .stationery-art {isolation:isolate;background:var(--plate) url('/assets/botanical-plate.webp') center/cover;aspect-ratio:1.56;min-height:230px;display:grid;place-items:center;perspective:700px}
 [data-theme=dark] .stationery-art {background-color:#472b47;background-blend-mode:luminosity}
@@ -420,14 +399,11 @@ button,.nav-link {touch-action:manipulation}
 .garden-words li>span {color:var(--accent)}
 .garden-words p {margin:0}
 @media(max-width:680px){
-  .hero {padding:26px 0 25px}
-  .hero h1 {font-size:clamp(2.95rem,12vw,4.8rem)}
   .topic:nth-child(2n) {border-inline-end:0}
   .topic:nth-child(n+3) {border-top:1px solid var(--line)}
   .stationery {grid-template-columns:1fr}
   .stationery-art {aspect-ratio:1.85;min-height:180px}
   .stationery-copy {padding:16px 17px 18px}
-  .personal-heading h1 {font-size:clamp(2.35rem,9.5vw,3.5rem)}
   .learning-actions {grid-template-columns:repeat(2,minmax(0,1fr))}
   .learning-actions button:nth-child(n+3) {border-top:1px solid var(--line)}
   .nav-link[aria-current=page] svg {background:var(--accent-tint);outline:4px solid var(--accent-tint);border-radius:8px}
@@ -437,13 +413,10 @@ button,.nav-link {touch-action:manipulation}
   .opening .envelope-flap,.opening .wax-seal,.opening .stationery-paper,.opening .paper-bloom,.letter-page.letter-reveal,.letter-reveal * {animation:none!important}
   button:active {transform:none!important}
 }
-.hero{position:relative;isolation:isolate}
-.hero-calligraphy{position:absolute;z-index:-1;inset:5% 0 auto auto;color:var(--accent);opacity:.12;font-size:clamp(7rem,19vw,17rem);pointer-events:none}
 .garden-sprig{width:70px;height:110px;transform-origin:bottom;animation:sprig-grow 420ms var(--ease-reveal) both}
 .garden-sprig i{position:absolute;width:2px;height:65px;background:currentColor;left:50%;top:36px;rotate:12deg}
 .garden-sprig b{position:absolute;top:8px;left:4px;font-size:3.3rem;font-weight:400}
 @keyframes sprig-grow{from{opacity:.15;transform:scaleY(.75) rotate(-5deg)}}
-@media(max-width:760px){.hero-calligraphy{display:none}}
 .folio-cover h1{max-width:16ch;text-wrap:balance}
 @media(max-width:360px){.section-head h2{font-size:31px}.section-head>.text-button{white-space:nowrap}}
 

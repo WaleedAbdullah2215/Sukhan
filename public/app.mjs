@@ -1,5 +1,6 @@
 import { words, poems, poets, references, topics, catalog, byId } from './catalog.mjs';
 import { lookup, normalize, findTopic, moodForQuery, formForQuery, versesContaining } from './search.mjs';
+import { createGarden } from './garden.mjs';
 import { icon } from './icons.mjs';
 import { load, persist, storageKey, record, saveEntry, removeSaved } from './storage.mjs';
 import { openCard } from './card.mjs';
@@ -26,6 +27,7 @@ let recording, sheetRequest, scene, sceneAnimation, photoURL, playbackURL, statu
 let lookupNotice='', onlineExplanation=null;
 let followup='', followupQuestion='';
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+const mountGarden=createGarden(reducedMotion,dialog,announce);
 const day=readingDay();
 const wordVerses=word=>{
   const direct=versesContaining(word.urdu);
@@ -42,8 +44,11 @@ const askAssistant='Ask '+assistantName;
 const assistantThinking=assistantName+' is thinking…';
 const readingScripts=[['all','All'],['urdu','Urdu'],['roman','Roman Urdu'],['translation','Translation']];
 const voiceClips=new Map();
-const searchExamples=['Type a line you half remember','A couplet about waiting','A line about the moon and loneliness','Dil-e-nadaan tujhe hua kya hai'];
+const searchExamples=['Search a word, verse, or feeling','Type a line you half remember','A couplet about waiting','A line about the moon and loneliness','Dil-e-nadaan tujhe hua kya hai'];
+const smallExamples=['Search poetry…','A verse on love','Waiting','Moonlight','Dil-e-nadaan'];
 let searchExample=0;
+const searchPrompt=()=>matchMedia('(max-width: 460px), (min-width: 781px) and (max-width: 995px)').matches?
+  smallExamples[searchExample]:searchExamples[searchExample];
 const urduLabels={
   Home:'گھر',Search:'تلاش',Discover:'دریافت',Library:'کتب خانہ',Words:'الفاظ',Settings:'ترتیبات','Our Sukhan':'ہمارا سخن',
   'The Daily Page':'آج کا ورق','More poetry':'مزید شاعری','Start again':'دوبارہ شروع کریں',Listen:'سنیں',
@@ -102,13 +107,16 @@ function commit() {
   try { persist(localStorage,state,role); return true; }
   catch { announce('Device storage is unavailable. Export your library before closing.'); return false; }
 }
+function tintBrowser() {
+  document.querySelector('meta[name="theme-color"]').content=page==='home'?'#201633':getComputedStyle(document.documentElement).getPropertyValue('--paper').trim();
+}
 function theme() {
   const dark=state.settings.theme==='dark' || state.settings.theme==='system' && matchMedia('(prefers-color-scheme: dark)').matches;
   document.documentElement.dataset.theme=dark?'dark':'light';
   document.documentElement.dir=state.settings.interface==='urdu'?'rtl':'ltr';
   document.documentElement.style.setProperty('--urdu-scale',state.settings.urduSize);
   document.documentElement.style.setProperty('--urdu-leading',state.settings.urduSpacing);
-  document.querySelector('meta[name="theme-color"]').content=dark?'#111b30':(role==='reader'?'#fbf1ed':'#f8f0e7');
+  tintBrowser();
   document.querySelector('.appearance').innerHTML=icon(dark?'sun':'moon',19);
   const roomLink=document.querySelector('.mobile-room');
   const settingsLink=document.querySelector('.mobile-settings');
@@ -132,12 +140,13 @@ function startPage(name) {
 }
 function searchForm(examples=false) {
   return '<div class="search-wrap"><form class="search-form" id="search-form" role="search">'+icon('search',21)+
-    '<input id="query" name="query" type="search" dir="auto" autocomplete="off" maxlength="500" required aria-label="Search a word, a shair, or a feeling" placeholder="'+escape(translated(examples && state.settings.interface==='english'?searchExamples[searchExample]:'Search poetry…'))+'" value="'+escape(page==='results'?queryText:'')+'">'+
+    '<input id="query" name="query" type="search" dir="auto" autocomplete="off" maxlength="500" required aria-label="Search a word, a shair, or a feeling" placeholder="'+escape(translated(examples && state.settings.interface==='english'?searchPrompt():'Search poetry…'))+'" value="'+escape(page==='results'?queryText:'')+'">'+
     mini('voice','Dictate in Urdu','mic')+mini('image','Search a photo','image')+
     '<button type="submit" class="primary" aria-label="Search with '+assistantName+'" aria-describedby="search-privacy"><span>'+translated('Search')+'</span>'+icon('arrow',16)+'</button></form>'+
-    '<div class="search-scope"><span id="search-privacy">Search with '+assistantName+'.</span>'+btn('catalog-search','Catalog only','text-button')+'</div>'+
-    '<div class="examples">'+btn('ask-ai',askAssistant,'chip ai-trigger','spark')+
-    (examples?['Ishq','Intezaar','Watan'].map(mood=>btn('topic',mood,'chip','',mood)).join('')+btn('paste','Paste','chip','copy'):'')+'</div></div>';
+    '<div class="search-scope"><span id="search-privacy">Search with '+assistantName+'.</span>'+btn('catalog-search','Catalog only','text-button')+
+    (examples?btn('paste','Paste','text-button','copy'):'')+'</div>'+
+    '<div class="examples">'+btn('ask-ai',askAssistant,'chip ai-trigger','stars')+
+    (examples?['Ishq','Intezaar','Watan'].map(mood=>btn('topic',mood,'chip','',mood)).join(''):'')+'</div></div>';
 }
 function poetryCard(entry,label='Shair of the day') {
   return '<article class="poetry-card"><div class="card-top"><div class="kicker">'+icon('book',15)+' '+label+'</div><div class="poetry-card-actions">'+
@@ -159,10 +168,11 @@ function dailyReading() {
 }
 function dailyPage() {
   const {items,position,entry}=dailyReading();
-  return '<section class="section" id="daily-page" aria-label="The Daily Page">'+listTitle('The Daily Page')+
-    '<div class="feature-grid"><div class="daily-edition"><div class="poetry-filters">'+
+  return '<section class="section" id="daily-page" aria-label="The Daily Page">'+
+    '<div class="section-head"><h2>'+icon('sunrise',32)+escape(translated('The Daily Page'))+'</h2><div class="poetry-filters">'+
     filterSelect('daily','mood','Mood',dailyMood,[['','Any mood'],...moods])+
-    filterSelect('daily','form','Form',dailyForm,[['','All forms'],...forms])+'</div>'+
+    filterSelect('daily','form','Form',dailyForm,[['','All forms'],...forms])+'</div></div>'+
+    '<div class="feature-grid"><div class="daily-edition">'+
     (entry?poetryCard(entry,position===0&&!dailyMood&&dailyForm==='shair'?'Shair of the day':labels[entry.type]+(entry.excerpt?' excerpt':'')):
       hint('This pairing has no verses yet','Change the mood or form to see more.'))+
     '<div class="daily-next">'+(items.length>1?btn('daily-next',position<items.length-1?'More poetry':'Start again','primary','arrow'):'')+
@@ -203,8 +213,12 @@ function home() {
   const recents=recentRows().slice(0,3).map(([,row])=>entryRow(row.entry,row.query)).join('');
   const saved=Object.values(state.saved).filter(row=>row.entry.type==='shair').slice(-3).reverse().map(row=>entryRow(row.entry)).join('');
   const recommended=picks();
-  return (room.active?room.personalHome()+'<div class="personal-search">'+searchForm(true)+'</div>':'<section class="hero"><span class="hero-calligraphy ur" aria-hidden="true">سخن</span><div class="hero-mark">'+icon('spark',17)+'</div><h1>Every word, <em>a world within.</em></h1>'+
-    '<p>Find the meaning of a word, a half-remembered verse, or a poet you love.</p>'+searchForm(true)+'</section>')+
+  const welcome=room.active?room.welcome():state.settings.interface==='urdu'?
+    '<h1 class="ur" lang="ur" dir="rtl">ہر لفظ میں <br>ایک دنیا</h1><p class="ur" lang="ur">کوئی لفظ، شعر یا شاعر تلاش کریں۔</p>':
+    '<h1>Every word,<br><em>a world within.</em></h1><p>Find the meaning of a word, a half-remembered verse, or a poet you love.</p>';
+  return '<section class="overture"><div class="garden-slot"></div><div class="shell overture-content">'+
+    '<div class="overture-title">'+welcome+'</div>'+searchForm(true)+'</div></section>'+
+    (room.active?room.personalHome():'')+
     dailyPage()+
     '<section class="section">'+listTitle('Explore by Feeling',btn('all-topics','All themes','text-button','arrow'))+'<div class="tiles">'+topics.slice(0,4).map(tile).join('')+'</div></section>'+
     (recents||saved?'<div class="short-grid"><section class="section">'+listTitle('Recently searched')+'<div class="entry-list">'+(recents||hint('Your journal is ready','Your next search will appear here.'))+'</div></section>'+
@@ -552,7 +566,13 @@ function render() {
     return '<a class="nav-link" href="#'+value+'"'+(current?' aria-current="page"':'')+'>'+
       icon(symbol || value,17)+'<span'+(translated(label)!==label?' lang="ur"':'')+'>'+escape(translated(label))+'</span></a>';
   }).join('');
-  document.querySelector('#desktop-nav').innerHTML=navHTML(nav);
+  document.querySelector('#desktop-nav').innerHTML=navHTML(nav.filter(([key])=>key!=='settings'));
+  document.documentElement.toggleAttribute('data-home',page==='home');
+  document.querySelectorAll('a[href="#settings"]').forEach(link=>{
+    if(page==='settings') link.setAttribute('aria-current','page');
+    else link.removeAttribute('aria-current');
+  });
+  tintBrowser();
   document.querySelector('#mobile-nav').innerHTML=navHTML(mobileNav);
   main.classList.toggle('subpage',page!=='home');
   document.documentElement.toggleAttribute('data-reading',page==='reader');
@@ -560,6 +580,7 @@ function render() {
   const nextScene=JSON.stringify([page,page==='results'?[active?.id,queryText,pending]:page==='discover'?topic:
     page==='library'?[libraryFilter,collectionId]:page==='our-sukhan'?room.scene:page==='reader'?readerEntry.id:page==='home'?role:null]);
   main.innerHTML=view[page]();
+  mountGarden(main.querySelector('.garden-slot'));
   if (scene && scene!==nextScene && !reducedMotion.matches) {
     sceneAnimation?.cancel();
     const target=page==='results'?main.querySelector('.reading'):page==='reader'?main.querySelector('.reader-plate'):main;
@@ -1519,7 +1540,7 @@ setInterval(()=>{
   const field=main.querySelector('#query');
   if (!field || document.activeElement===field || field.value) return;
   searchExample=(searchExample+1)%searchExamples.length;
-  field.placeholder=searchExamples[searchExample];
+  field.placeholder=searchPrompt();
 },6400);
 window.addEventListener('online',refreshAiCapabilities);
 document.addEventListener('visibilitychange',()=>{ if (!document.hidden) refreshAiCapabilities(); });

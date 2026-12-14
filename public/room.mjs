@@ -88,11 +88,18 @@ export function createRoom({render, profile, api, announce, openSheet, closeShee
       '<p>'+(letter?'A little piece of the poetry I love, for you.':'Your next poetry letter will appear here when it’s ready.')+'</p>'+
       (letter?action('open',letter.sentAt?'Open your new letter':'Open today’s letter','primary',letterKey(letter)):'')+'</div></section>';
   }
+  function welcome() {
+    const hour=new Date().getHours();
+    const greeting=hour<12?'Good morning':hour<18?'Good afternoon':'Good evening';
+    const letter=data.letters.find(item=>item.day===data.day);
+    return '<h1>'+greeting+',<br><em>'+esc(data.name)+'.</em></h1>'+
+      (data.role==='reader'&&letter?
+        '<div class="welcome-letter">'+action('open',letter.sentAt?'Open your new letter':'Open today’s letter','outline',letterKey(letter))+'</div>':
+        '<p>Which verse is on your mind today?</p>');
+  }
   function personalHome() {
     if (!data) return '';
-    const hour = new Date().getHours();
-    const greeting = hour<12?'Good morning':hour<18?'Good afternoon':'Good evening';
-    return '<section class="personal-home"><div class="personal-heading"><h1>'+greeting+', '+esc(data.name)+'.</h1><span class="ur" aria-hidden="true">سخن</span></div>'+
+    return '<section class="personal-home">'+
       (data.role==='reader'?envelope(data.letters.find(letter=>letter.day===data.day),true)+
         '<div class="learning-actions">'+[
           ['focus-query','Look up a word','book'],['ask-shair','Explain a shair','search'],
@@ -415,7 +422,7 @@ export function createRoom({render, profile, api, announce, openSheet, closeShee
       else announce(error.message);
     } finally { if (submit) submit.disabled=false; }
   });
-  return { view, personalHome, refresh, sendCouplet: id=>mutate('send-couplet',{id}),
+  return { view, welcome, personalHome, refresh, sendCouplet: id=>mutate('send-couplet',{id}),
     get deviceVoice() { return data?.deviceVoice===true; },
     hasSentCouplet: id=>Boolean(data?.letters.some(letter=>letter.id==='sent-'+data.day+'-'+id)), get active() { return Boolean(data); },
     get scene() { return [data?.role || (loading?'loading':'signin'),shelf,selected]; } };

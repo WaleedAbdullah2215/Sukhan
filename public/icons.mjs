@@ -1,4 +1,9 @@
 const paths = {
+  play:'<path d="M6 4.4q0-1.2 1.2-.5l12.4 7.4q1 .7 0 1.4L7.2 20.1q-1.2.7-1.2-.5Z" fill="currentColor"/>',
+  pause:'<path d="M8.5 5v14m7-14v14" stroke-width="3"/>',
+  expand:'<path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5"/>',
+  sunrise:'<path d="M4 21h16M1 17h22M6 17a6 6 0 0 1 12 0M12 2v5m-4.6 1L6 5m11 0-1 3m-11 3L2 9m17 2 3-2"/>',
+  stars:'<path d="M10 3c.9 6.4 2.8 8.4 9 9.5-6.2 1-8.1 3-9 9.5C9 15.5 7 13.5 1 12.5 7 11.4 9 9.4 10 3Z" fill="currentColor"/><path d="M19 1v6m-3-3h6m-1 13v4m-2-2h4"/>',
   'our-sukhan':'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/>',
   home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
   discover:'<circle cx="12" cy="12" r="9"/><path d="m15.8 8.2-2 5.6-5.6 2 2-5.6z"/>',
