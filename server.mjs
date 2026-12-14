@@ -6,6 +6,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
+import { gzipSync } from 'node:zlib';
 import { byId, catalog } from './public/catalog.mjs';
 import { lookup } from './public/search.mjs';
 import { createNarration } from './narration.mjs';
@@ -92,6 +93,7 @@ function inlineData(value,formats,message) {
   return {mimeType:match[1],data:match[2]};
 }
 export function createServer(config=process.env) {
+  let compressedEdition;
   const cache = new Map();
   const pendingSearches = new Map();
   const limits = new Map();
@@ -258,6 +260,12 @@ export function createServer(config=process.env) {
       const info=await stat(path).catch(()=>null);
       if (!info?.isFile()) throw new RequestError(404,'Page unavailable.');
       if (extname(path)==='.mp4') return await streamMovie(req,res,path,info.size);
+      if(url.pathname==='/edition-data.mjs' && /\bgzip\b/.test(req.headers['accept-encoding']||'')){
+        compressedEdition ||= gzipSync(await readFile(path));
+        res.writeHead(200,{'Content-Type':mime['.mjs'],'Content-Encoding':'gzip','Vary':'Accept-Encoding',
+          'Content-Length':compressedEdition.length,'Cache-Control':'no-cache'});
+        return res.end(req.method==='HEAD'?undefined:compressedEdition);
+      }
       const payload=req.method==='HEAD'?undefined:await readFile(path);
       res.writeHead(200,{'Content-Type':mime[extname(path)],'Cache-Control':'no-cache','Content-Length':payload?.length ?? info.size});
       res.end(payload);
@@ -282,5 +290,8 @@ export function createServer(config=process.env) {
 }
 if (process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
   const port=Number(process.env.PORT || 3000), host=process.env.HOST || '127.0.0.1';
+  if (host==='127.0.0.1' && !process.env.RENDER) {
+    process.env.SUKHAN_DEVICE_VOICE_FILE ||= resolve('.sukhan-private/voice-setup/sukhan-voice.json');
+  }
   createServer().listen(port,host,()=>console.log('Sukhan is available at http://'+host+':'+port));
 }
