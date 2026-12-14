@@ -57,9 +57,6 @@ h3{font-size:30px;letter-spacing:-.023em}
 .narration-player [hidden]{display:none}
 .narration-player{margin-bottom:16px}
 .narration-player audio{width:100%;display:block}
-.recording-script{padding:8px 12px;border-block:1px solid var(--line);text-align:center}
-.recording-script .muted{margin:0 auto 12px;font-size:.96rem;line-height:1.5}
-.recording-script .ur{margin:0;line-height:2.4}
 .reading-tools.actions{margin-top:12px}
 #pronunciation textarea.ur{font-size:1.25rem;line-height:2.35}
 .search-form .icon-button{border:0;background:transparent;width:37px;color:var(--muted)}
@@ -618,3 +615,54 @@ button,.nav-link {touch-action:manipulation}
   .search-form .icon-button{width:38px;height:44px}
   .poetry-card .card-foot .actions{gap:4px}
 }
+
+.folio-title,.folio-tools,.index-meta,.page-links,.plate-actions,.folio-tabs,.index-search{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.folio-title,.folio-tools,.index-meta{justify-content:space-between;margin-block:16px}
+.folio-title h1{font-size:clamp(3rem,6vw,5.8rem)}
+.folio-title .search-wrap{flex:0 1 540px;margin:0}
+.folio-title .examples,.folio-title .search-scope{display:none}
+.folio-title .search-wrap:focus-within :is(.search-scope,.examples){display:flex}
+.keepsake{position:relative;text-align:center;background:#123d40 url(/assets/paper-grain.svg);color:#fff5dc;padding:22px 15%;border-radius:32px 8px;isolation:isolate;overflow:hidden;box-shadow:0 12px 30px #32132018}
+.word-index .keepsake{background-color:#562039}
+.keepsake:before,.keepsake:after{content:"";position:absolute;inset:0;background:url(/assets/botanical-plate.webp) left center/auto 100% no-repeat;mask-image:linear-gradient(90deg,black,transparent 28%);opacity:.65;z-index:-1}
+.keepsake:after{transform:scaleX(-1)}
+.plate-title,.listed-verse>button:first-child,.folio-tabs button{color:inherit;background:none;border:0;padding:0}
+.plate-title{display:grid;margin:auto;max-width:100%;gap:6px;color:#ffdaab;font:600 1.45rem var(--serif)}
+.plate-title .ur{white-space:pre-line;font:400 clamp(1.25rem,2.2vw,2rem)/2.22 Nastaliq;color:#fff8ec}
+.word-index .plate-title .ur{font-size:2.65rem}
+.keepsake p{margin:4px 0}
+.plate-actions{justify-content:center;margin-top:12px}
+.plate-actions button{background:transparent;color:#fff2d9;border-color:#efcc9988}
+.folio-tabs button{min-height:48px;border-bottom:2px solid transparent;color:var(--muted);font-weight:600}
+.folio-tabs button[aria-pressed=true]{color:var(--accent);border-color:currentColor}
+.folio-tabs{gap:clamp(10px,2vw,26px)}
+.index-search{flex:1;min-width:180px;background:var(--surface);border:1px solid var(--line);border-radius:30px;padding-inline:18px;flex-wrap:nowrap}
+.index-search input{background:none;border:0;min-width:0;width:100%;font-size:1rem;height:48px}
+.index-lines{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 4vw;border-top:1px solid var(--line)}
+.index-lines .entry-row,.listed-verse{border:none;border-bottom:1px solid var(--line);border-radius:0;background:none;content-visibility:auto;contain-intrinsic-size:auto 100px}
+.listed-verse{display:flex;align-items:center;padding:18px 0;gap:12px}
+.listed-verse button:first-child{flex:1;min-width:0;text-align:end}
+.listed-verse .ur{display:block;white-space:pre-line;font-size:calc(1.25rem * var(--urdu-scale,1));text-align:right;line-height:2.35}
+.byline{color:var(--muted);display:block;margin-top:9px}
+.listed-verse:hover,.index-lines .entry-row:hover{background:var(--accent-tint)}
+.index-meta,.page-links{font-size:.9rem;color:var(--muted)}
+.page-links{justify-content:center;margin:8px auto}
+.index-meta .page-links{margin-inline:0}
+[data-action=page-back] svg{transform:rotate(180deg)}
+.index-lines .entry-open{min-height:90px;padding:14px 6px}
+.index-lines .entry-open .ur{flex-shrink:0;font-size:1.5rem}
+.index-lines .entry-open strong{overflow-wrap:anywhere}
+body :is(input,textarea,select).field{border-radius:14px;border-color:color-mix(in srgb,var(--muted) 54%,var(--surface));min-height:48px;padding-inline:15px;font-size:1rem}
+body select.field{appearance:none;padding-inline-end:36px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='10'%3E%3Cpath d='M2 2l6 6 6-6' fill='none' stroke='%23ba8865' stroke-width='2'/%3E%3C/svg%3E");background-position:right 14px center;background-repeat:no-repeat;cursor:pointer;text-overflow:ellipsis}
+[dir=rtl] select.field{background-position:left 14px center}
+.poetry-filter{font-weight:600;color:var(--accent)}
+.poetry-filter .field{font-weight:500}
+form .primary:not(.search-form button),.folio-title .primary{box-shadow:inset 0 0 0 3px var(--action),inset 0 0 0 4px #ffebc85c,0 4px 10px #5123381a;min-height:48px}
+form input:is([type=checkbox],[type=range]){accent-color:var(--accent)}
+@media(max-width:760px){.index-lines{grid-template-columns:1fr}.folio-title .search-wrap{width:100%;min-width:0}.keepsake{padding:18px 16px}.folio-tools{gap:6px}.folio-tabs{width:100%;justify-content:space-between;font-size:.87rem}.discovery .poetry-filters{display:grid;grid-template-columns:1fr 1fr}.folio-title .actions{flex-wrap:wrap}.plate-actions{gap:6px}.word-index .folio-tools .outline{padding:8px 10px}.index-search{padding-inline:10px;min-width:150px}}
+.edition-index.word-index{display:block;padding:0}
+.keepsake .plate-actions :is(.text-button,.outline,.icon-button){background:#100d2240;color:#fff4dc;border:1px solid #ffda9899;border-radius:28px;min-height:44px}
+.keepsake .plate-actions .text-button{padding:0 12px}
+.keepsake:before,.keepsake:after{opacity:.4}
+.plate-title .ur{text-shadow:0 1px 5px #16052066}
+@media(max-width:480px){.word-index .folio-tools .outline{font-size:.77rem}.index-search input{font-size:1rem}.folio-title .search-form{border-radius:26px}}

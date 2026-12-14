@@ -41,11 +41,7 @@ An existing OpenAI-compatible deployment can keep using `AI_API_KEY`, `AI_BASE_U
 
 ### Read aloud in your own voice
 
-**To keep a reading for both accounts**, sign in as the editor, choose a shair and tap **Listen → Record my reading**. Read the two Urdu lines once. Where available, Roman Urdu appears under each line. Tap **Stop and preview → Save for both of us**. The microphone stops at 25 seconds. You can also choose a clip up to 30 seconds and 8 MB. The browser converts it to a mono WAV and balances its volume before preview. Only saving sends the recording to the private room.
-
-For a generated version, use **Adjust pronunciation** to try vowel marks and a slower pace without editing the poem. When a generated reading sounds right, the editor can choose **Keep this AI reading → Save for both of us** for clips up to 30 seconds. The player labels saved AI readings separately from original recordings. Generated pronunciation can vary, especially with ambiguous Urdu spellings and names.
-
-**Listen** checks for a saved take before starting the voice model. Either signed-in account can play a saved clip without downloading model weights. The editor can replace or remove it in the player. Changes in spacing and line breaks still match, while changes to spelling, punctuation or vowel marks create a different passage. The server stores recordings separately from letters in the Postgres table `sukhan_readings`, or beside the local private file. The app limits the library to 64 MB of audio. Include that storage when backing up the private room.
+Listen uses the existing narrator profile. There are no per-verse microphone prompts. The microphone in Search is for dictation. An editor can adjust pronunciation and pace without changing a poem. Previously saved takes remain playable.
 
 ### Set up the on-device narrator
 

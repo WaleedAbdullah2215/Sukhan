@@ -1,3 +1,4 @@
+import { freshDeck, pageSize } from './browse.mjs';
 import { words, poems, poets, references, topics, catalog, byId } from './catalog.mjs';
 import { lookup, normalize, findTopic, moodForQuery, formForQuery, versesContaining } from './search.mjs';
 import { createGarden } from './garden.mjs';
@@ -5,7 +6,7 @@ import { icon } from './icons.mjs';
 import { load, persist, storageKey, record, saveEntry, removeSaved } from './storage.mjs';
 import { openCard } from './card.mjs';
 import { createRoom } from './room.mjs';
-import { readingKey, prepareTake, encodeTake } from './voice-takes.mjs';
+import { readingKey } from './voice-takes.mjs';
 import { spokenUrdu } from './recital.mjs';
 import { voiceDownloadsRemaining } from './personal-voice.mjs';
 import { dailyDeck, readingDay, selectVerses, eras, forms } from './reading.mjs';
@@ -35,9 +36,10 @@ const wordVerses=word=>{
   const direct=versesContaining(word.urdu);
   return selectVerses().filter(entry=>direct.includes(entry) || Object.values(entry.terms || {}).includes(word.id));
 };
-const dailyWords=words.filter(entry=>wordVerses(entry).length && !entry.title.includes('-e-'));
+const verseWords=new Set([...poems,...references].flatMap(v=>Object.values(v.terms||{})));
+const dailyWords=words.filter(w=>verseWords.has(w.id)&&!w.title.includes('-e-'));
 const dailyWord=dailyWords[day%dailyWords.length];
-const dailyPoet=poets[day%poets.length];
+
 const nav=[['home','Home'],['discover','Discover'],['our-sukhan','Our Sukhan'],['library','Library'],['words','Words'],['settings','Settings']];
 const mobileNav=[['home','Home','home'],['discover','Search','search'],['library','Library','library'],['words','Words','book']];
 const labels={word:'Word',...Object.fromEntries(forms),poet:'Poet',question:'Literary question'};
@@ -138,6 +140,7 @@ function navigate(name) {
 }
 function startPage(name) {
   page=name==='learn'||nav.some(([id])=>id===name)?name:'home';
+  if(page==='discover'||page==='words') nextEdition(page);
   if (page!=='discover') topic='';
   if (dialog.open) closeSheet();
   if (page==='our-sukhan') room.refresh();
@@ -189,16 +192,52 @@ function dailyPage() {
 function wordCard(entry) {
   const example=wordVerses(entry)[0];
   return '<article class="word-card"><div class="card-top"><div class="kicker">'+icon('spark',15)+' Word of the day</div>'+btn('speak','Listen','outline daily-listen','sound',entry.id)+'</div>'+
-    '<div class="word-main"><div><h3>'+escape(entry.title)+'</h3><small>'+escape(entry.origin)+' origin</small></div>'+ur(entry.urdu)+'</div>'+
+    '<div class="word-main"><div><h3>'+escape(entry.title)+'</h3><small>'+escape(entry.origin?entry.origin+' origin':entry.part||'')+'</small></div>'+ur(entry.urdu)+'</div>'+
     '<p class="meaning">'+escape(entry.meaning)+'</p><p class="muted">'+escape(entry.pronunciation || entry.title)+'</p>'+
     (example?'<p class="word-example">'+ur(example.urdu.split('\n')[0])+'</p>'+btn('entry','Read the example shair','text-button','arrow',example.id):'')+
     '<div class="card-foot">'+btn('word-sheet','Word story','text-button','book',entry.id)+mini('share','Share word card','share',entry.id)+favorite(entry)+'</div></article>';
 }
+let wordDeck=words, poemDeck=selectVerses(), poetDeck=poets;
+let indexPage=0, shelfTab='Poetry', wordFilter='';
+function nextEdition(name){
+  let store;
+  try{store=localStorage;}catch{}
+  const key='sukhan-edition-'+name;
+  indexPage=0;
+  if(name==='words'){
+    wordFilter='';
+    wordDeck=freshDeck(words,key,store);
+  }else{
+    shelfTab='Poetry';
+    poemDeck=freshDeck(selectVerses(),key,store);
+    poetDeck=freshDeck(poets,key+'-poets',store);
+  }
+}
+function pageLinks(count) {
+  const pages=Math.ceil(count/pageSize);
+  if(pages<2)return '';
+  return '<div class="page-links">'+(indexPage?mini('page-back','Previous page','chevron'):'')+
+    '<span>Page '+(indexPage+1)+' of '+pages+'</span>'+
+    (indexPage+1<pages?mini('page-forward','Next page','chevron'):'')+'</div>';
+}
+function pageOf(rows,display) {
+  const start=indexPage*pageSize;
+  return '<div class="index-meta" tabindex="-1"><span role="status">'+(start+1)+'–'+Math.min(start+pageSize,rows.length)+' of '+rows.length.toLocaleString('en')+'</span>'+pageLinks(rows.length)+'</div>'+
+    '<div class="index-lines">'+rows.slice(start,start+pageSize).map(display).join('')+'</div>'+pageLinks(rows.length);
+}
+function wordResults(){
+  const needle=normalize(wordFilter);
+  const rows=needle?wordDeck.filter(w=>normalize([w.urdu,w.title,w.meaning,...(w.aliases||[])].join(' ')).includes(needle)):wordDeck;
+  return rows.length?pageOf(rows,w=>entryRow(w,w.meaning)):hint('No words found','Try a shorter spelling or search in Urdu.');
+}
 function wordsPage() {
-  return heading('Words','Meet the language inside the poetry.')+
-    '<div class="actions"><a class="primary" href="#learn">'+icon('layers',17)+' Learn and play</a>'+btn('flash','Flashcards','outline','book','0')+'</div>'+
-    '<div class="word-spread">'+wordCard(dailyWord)+'<section class="result"><h2>Word index</h2><div class="entry-list">'+
-    words.map(entry=>entryRow(entry,entry.meaning)).join('')+'</div></section></div>';
+  const w=wordDeck[0];
+  return '<section class="edition-index word-index"><header class="folio-title"><h1>'+translated('Words')+'</h1>'+
+    '<div class="actions"><a class="primary" href="#learn">'+icon('layers',17)+' Learn and play</a>'+btn('flash','Flashcards','outline','book','0')+'</div></header>'+
+    '<article class="keepsake"><button class="plate-title" data-action="entry" data-value="'+w.id+'">'+ur(w.urdu)+'<span>'+escape(w.title)+'</span></button>'+
+    '<p>'+escape(w.meaning)+'</p><div class="plate-actions">'+btn('speak','Listen','outline','sound',w.id)+favorite(w)+btn('entry','Explore word','text-button','arrow',w.id)+'</div></article>'+
+    '<div class="folio-tools"><label class="index-search">'+icon('search',20)+'<input type="search" dir="auto" id="word-filter" aria-label="Filter words by Urdu, Roman Urdu or meaning" placeholder="Find a word…" value="'+escape(wordFilter)+'"></label>'+
+    btn('reshuffle','Fresh words','outline','shuffle')+'</div><div id="word-results">'+wordResults()+'</div></section>';
 }
 function tile([name,urdu,english]) {
   return '<button class="topic" type="button" data-action="topic" data-value="'+name+'"><span><strong>'+name+'</strong><small>'+english+'</small></span>'+ur(urdu)+'</button>';
@@ -232,27 +271,44 @@ function home() {
       '<section class="section">'+listTitle('Recently saved')+'<div class="entry-list">'+(saved||hint('Save a favorite verse','Bookmark a shair to keep it close.'))+'</div></section></div>':'')+
     (recommended?'<section class="section">'+listTitle('For you')+'<div class="entry-list">'+recommended+'</div></section>':'');
 }
+function filteredPoems(){
+  const {poet,form,era}=browseFilters;
+  if(!(topic||poet||form||era))return poemDeck;
+  const matches=new Set(selectVerses({mood:topic,...browseFilters}));
+  return poemDeck.filter(p=>matches.has(p));
+}
+function verseListing(entry){
+  const poet=byId[entry.poet];
+  return '<div class="listed-verse"><button type="button" data-action="entry" data-value="'+entry.id+'">'+
+    ur(entry.urdu)+'<span class="byline">'+escape(poet.title)+'</span></button>'+favorite(entry)+'</div>';
+}
 function discover() {
-  const entries=selectVerses({mood:topic,...browseFilters});
-  const recommended=picks();
-  return '<header class="discover-heading"><div><h1>Discover</h1><p>Follow a word, a feeling, or a voice.</p></div>'+searchForm()+'</header>'+
-    '<section class="section">'+listTitle('Browse poetry',btn('random','Surprise me','text-button','shuffle'))+
-    '<div class="poetry-filters">'+filterSelect('browse','mood','Mood',topic,[['','Any mood'],...moods])+
+  const entries=filteredPoems();
+  const tabs=['Poetry','Poets','Themes','Recitations'];
+  const feature=shelfTab==='Poets'?poetDeck[0]:entries[0];
+  let body='';
+  if(shelfTab==='Themes')body='<div class="tiles">'+topics.map(tile).join('')+'</div>';
+  if(shelfTab==='Recitations')body='<section class="result recording-shelf"><h2>Recitations</h2><div class="actions">'+
+    btn('recordings','Taht-ul-lafz · 35 ghazals','outline','sound')+source(tarannumSource,'Tarannum · Jashn-e-Rekhta performance')+'</div></section>';
+  if(shelfTab==='Poets')body=pageOf(poetDeck,p=>entryRow(p,p.dates));
+  if(shelfTab==='Poetry')body='<div class="poetry-filters">'+
+    filterSelect('browse','mood','Mood',topic,[['','Any mood'],...moods])+
     filterSelect('browse','form','Form',browseFilters.form,[['','All forms'],...forms])+
-    filterSelect('browse','poet','Poet',browseFilters.poet,[['','All poets'],...poets.map(poet=>[poet.id,poet.title])])+
+    filterSelect('browse','poet','Poet',browseFilters.poet,[['','All poets'],...poets.map(poet=>[poet.id,poet.title]).sort((a,b)=>a[1].localeCompare(b[1]))])+
     filterSelect('browse','era','Era',browseFilters.era,[['','All eras'],...eras])+'</div>'+
-    '<div class="entry-list">'+(entries.length?entries.map(entry=>entryRow(entry,
-      byId[entry.poet]?.title+' · '+labels[entry.type]+(entry.excerpt?' excerpt':''))).join(''):
-      hint('No verses match these filters','Try another mood, form, poet, or era.')+btn('all-topics','Clear filters'))+'</div></section>'+
-    '<section class="section discover-themes">'+listTitle('Explore by Feeling')+'<div class="tiles">'+topics.map(tile).join('')+'</div></section>'+
-    '<section class="result recording-shelf"><h2>Recitations</h2><div class="actions">'+
-    btn('recordings','Taht-ul-lafz · 35 ghazals','outline','sound')+source(tarannumSource,'Tarannum · Jashn-e-Rekhta performance')+'</div></section>'+
-    '<div class="short-grid discover-index"><section class="section">'+listTitle('Featured Poet')+
-    '<button type="button" class="poet-feature" data-action="entry" data-value="'+dailyPoet.id+'">'+ur(dailyPoet.urdu)+
-    '<span><strong>'+escape(dailyPoet.title)+'</strong><small>'+escape(dailyPoet.dates)+'</small></span>'+icon('arrow',18)+'</button>'+
-    '<section class="section" style="margin-top:24px">'+listTitle('Words worth keeping',btn('flash','Flashcards','text-button','layers','0'))+'<div class="entry-list">'+words.filter(entry=>entry!==dailyWord).slice(0,5).map(entry=>entryRow(entry,entry.meaning)).join('')+'</div></section></section>'+
-    '<section class="section">'+listTitle('Poets')+'<div class="entry-list">'+poets.filter(entry=>entry!==dailyPoet).map(entry=>entryRow(entry,entry.dates)).join('')+'</div></section></div>'+
-    (recommended?'<section class="section">'+listTitle('For you')+'<div class="entry-list">'+recommended+'</div></section>':'');
+    (entries.length?pageOf(entries,verseListing):
+      hint('No verses match these filters','Try another mood, form, poet, or era.')+btn('all-topics','Clear filters'));
+  const portrait=shelfTab==='Poets';
+  return '<section class="edition-index discovery"><header class="folio-title"><h1>'+translated('Discover')+'</h1>'+searchForm()+'</header>'+
+    ((portrait||shelfTab==='Poetry')&&feature?'<article class="keepsake">'+
+      '<button type="button" class="plate-title" data-action="entry" data-value="'+feature.id+'">'+ur(feature.urdu)+
+      '<span>'+escape(portrait?feature.title:byId[feature.poet].title)+'</span></button>'+
+      '<div class="plate-actions">'+(portrait?btn('entry','Meet the poet','outline','book',feature.id):
+      btn('speak','Listen','outline','sound',feature.id)+favorite(feature)+btn('reading','Read','text-button','book',feature.id))+'</div></article>':'')+
+    '<div class="folio-tools"><div class="folio-tabs" role="group" aria-label="Browse by">'+tabs.map(tab=>
+      '<button type="button" data-action="browse-tab" data-value="'+tab+'" aria-pressed="'+(shelfTab===tab)+'">'+escape(translated(tab))+'</button>').join('')+
+    '</div>'+(portrait||shelfTab==='Poetry'?btn('reshuffle',portrait?'Fresh poets':'Fresh poetry','outline','shuffle'):'')+'</div>'+body+
+    (shelfTab==='Poetry'?'<div class="actions">'+btn('random','Surprise me','text-button','shuffle')+'</div>':'')+'</section>';
 }
 function tagged(text,terms) {
   return text.split(/([\p{L}\p{M}\u200c\u200d]+)/u).map(part=>{
@@ -265,7 +321,8 @@ function readingText(entry) {
   const script=state.settings.readingView;
   return (script==='all'||script==='urdu'?'<div class="verse ur" dir="rtl" lang="ur">'+tagged(entry.urdu,entry.terms)+'</div>':'')+
     (entry.roman && (script==='roman'||(script==='all'&&state.settings.roman))?'<p class="roman" lang="ur-Latn" dir="ltr">'+escape(entry.roman)+'</p>':'')+
-    (entry.meaning && (script==='all'||script==='translation')?'<p class="reader-translation" lang="en" dir="ltr">'+escape(entry.meaning)+'</p>':'');
+    (entry.archive && script==='translation'?'<p class="reader-translation" dir="ltr">'+escape(entry===active && onlineExplanation?.meaning || 'Vocabulary · '+entry.meaning)+'</p>'+btn('explain-verse','Explain this shair','outline','stars',entry.id):
+    !entry.archive && entry.meaning && (script==='all'||script==='translation')?'<p class="reader-translation" lang="en" dir="ltr">'+escape(entry.meaning)+'</p>':'');
 }
 function scriptsBar() {
   return '<div class="tabs script-options" aria-label="Reading script">'+readingScripts.map(([id,label])=>
@@ -318,7 +375,8 @@ function poetFeatures(entry) {
     source(notes.source,'Biography source')+'</section>':'')+
     '<section class="result"><h2>Where to start</h2><div class="entry-list">'+selections.slice(0,5).map(item=>entryRow(item)).join('')+'</div>'+
       (notes?.feature?'<p>'+source(notes.feature[1],notes.feature[0]+' and other ghazals')+'</p>':'')+
-      source(entry.source+'/couplets','More couplets at Rekhta')+'</section>'+
+      (selections.length?btn('poet-index','Browse all '+selections.length+' selections','outline','book',entry.id):'')+
+      (entry.archive?source(entry.source,'Urdu Wikisource'):source(entry.source+'/couplets','More couplets at Rekhta'))+'</section>'+
     (similar.length?'<section class="result"><h2>Poets you might like</h2><div class="entry-list">'+
       similar.map(({item,common})=>entryRow(item,common.join(' · '))).join('')+'</div></section>':'');
 }
@@ -337,6 +395,12 @@ function versesForWord(word,matches=versesContaining(word)) {
     '<a class="outline" href="https://www.rekhta.org/search/couplet?q='+encodeURIComponent(word)+'" target="_blank" rel="noopener noreferrer">Find more on Rekhta ↗</a></details>';
 }
 function depthPanel(entry,explanation=null) {
+  if(entry.archive && !explanation){
+    if(entry.type==='word')return '<section class="result interpretation"><h2>Meaning</h2><p>'+escape(entry.meaning)+'</p>'+
+      extended('Other senses',entry.alternatives)+btn('listen-meaning','Listen to the explanation','text-button','sound',entry.meaning)+'</section>';
+    return '<section class="result interpretation"><h2>Words in this shair</h2><p>'+escape(entry.meaning)+'</p>'+
+      btn('explain-verse','Explain this shair','primary','stars',entry.id)+'</section>';
+  }
   const plain=state.settings.language==='roman' && entry.romanMeaning ? entry.romanMeaning : entry.meaning;
   const texts={quick:plain,detailed:entry.detail || plain,deep:entry.deep || entry.detail || plain};
   if (explanation) {
@@ -380,9 +444,9 @@ function resultEntry(entry) {
     (isPoetry?'<h1 class="edition-title">'+escape(entry.title)+'</h1>'+scriptsBar()+readingText(entry):
     '<h1>'+escape(entry.title)+'</h1>'+(entry.urdu?'<div class="big-urdu">'+ur(entry.urdu)+'</div>':''))+
     (poet?'<div class="actions" style="justify-content:center">'+btn('entry',poet.title,'text-button','diagonal',poet.id)+'</div>':'')+
-    '<div class="meta">'+[entry.dates,entry.origin,entry.collection,entry.excerpt?'Excerpt':null,isPoetry?'Sourced attribution':'',approximate?'Closest catalog match':''].filter(Boolean).map(value=>'<span>'+escape(value)+'</span>').join(' · ')+
+    '<div class="meta">'+[entry.dates,entry.origin,entry.part,entry.collection,entry.excerpt?'Excerpt':null,isPoetry?'Sourced attribution':'',approximate?'Closest catalog match':''].filter(Boolean).map(value=>'<span>'+escape(value)+'</span>').join(' · ')+
     (entry.source?source(entry.source,'Source reference'):'')+'</div>'+
-    (entry.type==='poet'?(entry.portrait?'<figure class="portrait"><img src="'+entry.portrait.path+'" alt="'+escape(entry.portrait.credit)+'" width="294" height="454"><figcaption>'+source(entry.portrait.source,'Portrait credit')+'</figcaption></figure>':'')+'<p>'+escape(entry.meaning)+'</p><p>'+escape(entry.detail)+'</p><h3>Published collections</h3><p>'+escape(entry.books.join(' · '))+'</p>'+source(entry.source+'/ghazals','Browse the poet’s ghazals'):'')+
+    (entry.type==='poet'&&!entry.archive?(entry.portrait?'<figure class="portrait"><img src="'+entry.portrait.path+'" alt="'+escape(entry.portrait.credit)+'" width="294" height="454"><figcaption>'+source(entry.portrait.source,'Portrait credit')+'</figcaption></figure>':'')+'<p>'+escape(entry.meaning)+'</p><p>'+escape(entry.detail)+'</p><h3>Published collections</h3><p>'+escape(entry.books.join(' · '))+'</p>'+source(entry.source+'/ghazals','Browse the poet’s ghazals'):'')+
     (isPoetry?'':tools)+'</article>'+(entry.type!=='poet' || onlineExplanation?depthPanel(entry,onlineExplanation):'')+
     (entry.type==='word'?versesForWord(entry.urdu || entry.title):'')+
     (isPoetry?'<div class="result edition-tools">'+tools+
@@ -762,7 +826,7 @@ function notesEditor(id,recent) {
     '<div class="actions"><button class="primary">Save changes</button></div></form>');
 }
 function flash(index=0,reveal=false) {
-  const entry=words[index%words.length];
+  const entry=wordDeck[index%wordDeck.length];
   showSheet('Vocabulary flashcards','<div style="font-size:45px;color:var(--accent)">'+ur(entry.urdu)+'</div>'+
     (reveal?'<p><strong>'+escape(entry.title)+'</strong> · '+escape(entry.meaning)+'</p>':'<p class="muted">Recall the word and its meaning.</p>')+
     '<div class="actions">'+(reveal?btn('flash','Next word','primary','arrow',String(index+1)):btn('reveal','Reveal meaning','primary','',String(index)))+favorite(entry)+'</div>');
@@ -791,7 +855,7 @@ function deviceVoice(text,language) {
 }
 const generatedLabel='Waleed’s voice · generated on this device';
 const savedLabel=generated=>generated?'Waleed’s voice · saved AI reading':'Waleed’s original recording';
-function readingTools(host,reading,generatedBytes) {
+function readingTools(host,reading) {
   if(!role || !host || !reading) return;
   const {text,saved,language}=reading;
   const tools=document.createElement('div');
@@ -804,19 +868,6 @@ function readingTools(host,reading,generatedBytes) {
     b.onclick=fn;
     tools.append(b);
   };
-  if(role==='editor') {
-    if(!saved && generatedBytes?.byteLength<=1440044)
-      add('Keep this AI reading','heart',()=>previewReading(reading,null,generatedBytes));
-    add(saved?'Replace recording':'Record my reading','mic',()=>readingStudio(reading));
-    if(saved) add('Remove recording','trash',()=>{
-      showSheet('Remove this recording?','<p>Both of you will hear generated speech again for this passage.</p>'+
-        '<div class="actions">'+btn('close','Cancel')+'<button class="primary" type="submit">Remove recording</button></div><p class="request-status" role="status"></p>');
-      dialog.querySelector('.primary').onclick=()=>sheetTask(dialog,'Removing…',async signal=>
-        api('private/reading',{id:await readingKey(text),operation:'delete'},signal),()=>{
-        voiceClips.delete(language+'\n'+text);closeSheet();announce('Recording removed.');
-      });
-    });
-  }
   if(!saved && language==='ur' && /\p{Script=Arabic}/u.test(text)) add('Adjust pronunciation','sound',()=>{
     showSheet('Adjust pronunciation','<form id="pronunciation" class="assistant-form">'+
       '<label for="spoken">Change the sounds or add vowel marks. The poem stays as written.</label>'+
@@ -836,55 +887,6 @@ function readingTools(host,reading,generatedBytes) {
 function passageHtml(text) {
   return /\p{Script=Arabic}/u.test(text)?'<p lang="ur" dir="rtl" class="ur narration-text">'+escape(text)+'</p>':
     '<p class="narration-text" dir="auto">'+escape(text)+'</p>';
-}
-function recordingScript({text,roman}) {
-  const transcription=roman || catalog.find(entry=>entry.urdu===text)?.roman;
-  if(!transcription) return passageHtml(text);
-  const lines=text.split('\n'), hints=transcription.split('\n');
-  if(lines.length!==hints.length) return passageHtml(text);
-  return '<div class="recording-script">'+lines.map((line,i)=>passageHtml(line)+
-    '<p class="muted" dir="ltr" lang="ur-Latn">'+escape(hints[i])+'</p>').join('')+'</div>';
-}
-function readingStudio(reading,problem='') {
-  showSheet('Record my reading',recordingScript(reading)+
-    (problem?'<p role="alert">'+escape(problem)+'</p>':'')+
-    '<p>Read these words in a quiet room. You can listen back before sharing the take in Our Sukhan.</p>'+
-    '<div class="actions"><button type="button" class="primary" data-start-take>'+icon('mic',17)+'Start recording</button></div>'+
-    '<label class="room-field">Or choose a recording up to 30 seconds long<input type="file" accept="audio/*" class="field"></label>');
-  const start=dialog.querySelector('[data-start-take]');
-  start.hidden=!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder;
-  start.onclick=()=>recordVoice(reading);
-  dialog.querySelector('input').onchange=event=>{
-    if(event.target.files[0])previewReading(reading,event.target.files[0]);
-  };
-}
-async function previewReading(reading,blob,generatedBytes) {
-  const generated=Boolean(generatedBytes);
-  showSheet('Review your reading','<div class="narration-player">'+passageHtml(reading.text)+
-    '<p class="request-status" role="status">Preparing preview…</p><audio controls hidden aria-label="Your recording"></audio>'+
-    '<div class="actions"><button type="button" class="outline">Try again</button>'+
-    '<button type="submit" class="primary" hidden>'+(reading.saved?'Replace for both of us':'Save for both of us')+'</button></div></div>');
-  const panel=dialog.querySelector('.narration-player');
-  const status=panel.querySelector('.request-status');
-  panel.querySelector('.outline').onclick=()=>generated?listenText(reading.text,{...reading,retry:true}):readingStudio(reading);
-  try{
-    const bytes=generatedBytes || await prepareTake(blob);
-    if(!dialog.open||!panel.isConnected) return;
-    const audio=panel.querySelector('audio');
-    playbackURL=URL.createObjectURL(new Blob([bytes],{type:'audio/wav'}));
-    audio.src=playbackURL;audio.hidden=false;
-    status.textContent=generated?'Check the pronunciation. Both of you will hear this version, labeled as an AI reading.':
-      'Listen back. Saving shares this exact reading with the other person in Our Sukhan.';
-    const save=panel.querySelector('.primary');
-    save.hidden=false;
-    save.onclick=()=>sheetTask(panel,'Saving your recording…',async signal=>{
-      const id=await readingKey(reading.text);
-      return api('private/reading',{id,audio:await encodeTake(bytes),operation:'save',generated},signal);
-    },()=>{
-      voiceClips.delete(reading.language+'\n'+reading.text);
-      playNarration(bytes,savedLabel(generated),{...reading,saved:true});
-    });
-  }catch(error){status.textContent=error.message;}
 }
 async function listenText(text,{privateLetter=false,pronunciation='',language=/\p{Script=Arabic}/u.test(text)?'ur':'en',sample=false,
   spoken=language==='ur'?spokenUrdu(text):text,pace=1,retry=false,roman=''}={}) {
@@ -929,16 +931,16 @@ async function listenText(text,{privateLetter=false,pronunciation='',language=/\
   }
   let result;
   await sheetTask(form,'Checking the narrator…',async signal=>{
-    if(role) {
+    if(role && !retry && !cached) {
       const take=await api('private/reading',{id:await readingKey(text)},signal).catch(error=>{
         if(error.status===401) return {signIn:true};
-        throw new Error('Couldn’t check for a saved recording. Try again or choose another voice.');
+        return null;
       });
       signal.throwIfAborted();
       if(take?.signIn) {room.refresh();return {kind:'sign-in'};}
       if(take?.audio) return {kind:'take',generated:take.generated,audio:Uint8Array.from(atob(take.audio),char=>char.charCodeAt(0))};
-      if(cached) return {kind:'cached'};
     }
+    if(role && cached) return {kind:'cached'};
     if (personalVoiceAvailable===undefined && !room.deviceVoice) await refreshAiCapabilities();
     signal.throwIfAborted();
     if (personalVoiceAvailable===false && !room.deviceVoice) return {kind:'standard'};
@@ -992,7 +994,7 @@ function playNarration(bytes,label,reading) {
     '<audio controls aria-label="'+escape(label)+'"></audio><div class="actions" hidden data-play-when-ready>'+
     btn('play-ready','Play audio','primary','sound')+'</div><p class="request-status" role="status"></p></div>');
   const audio=dialog.querySelector('audio');
-  readingTools(dialog.querySelector('.narration-player'),reading,bytes);
+  readingTools(dialog.querySelector('.narration-player'),reading);
   const playButton=dialog.querySelector('[data-play-when-ready]');
   playbackURL=URL.createObjectURL(new Blob([bytes],{type:'audio/wav'}));
   audio.src=playbackURL;
@@ -1138,7 +1140,7 @@ function finishRecording(session) {
   if (session.recorder?.state==='recording') session.recorder.stop();
   session.stream?.getTracks().forEach(track=>track.stop());
 }
-async function recordVoice(reading=null) {
+async function recordVoice() {
   if (recording) return;
   const session={};
   recording=session;
@@ -1147,7 +1149,7 @@ async function recordVoice(reading=null) {
     session.stream=await navigator.mediaDevices.getUserMedia({audio:true});
     if (recording!==session) { finishRecording(session); return; }
     const supported=['audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus'].find(type=>MediaRecorder.isTypeSupported(type));
-    const recorder=new MediaRecorder(session.stream,supported?{mimeType:supported,audioBitsPerSecond:reading?128000:64000}:undefined);
+    const recorder=new MediaRecorder(session.stream,supported?{mimeType:supported,audioBitsPerSecond:64000}:undefined);
     session.recorder=recorder;
     const chunks=[];
     recorder.ondataavailable=event=>{ if (event.data.size) chunks.push(event.data); };
@@ -1157,7 +1159,6 @@ async function recordVoice(reading=null) {
       finishRecording(session);
       const type=(recorder.mimeType || chunks[0]?.type || '').split(';')[0];
       const clip=new Blob(chunks,{type:type==='audio/mp4'?'audio/m4a':type});
-      if(reading) return previewReading(reading,clip);
       showSheet('Dictate in Urdu','<div id="recording-status"><p class="request-status" role="status"></p>'+btn('voice','Record again')+'</div>');
       sheetTask(dialog.querySelector('#recording-status'),assistantName+' is transcribing…',async signal=>{
         if (!clip.size || !clip.type) throw new Error('No supported audio was recorded. Try browser or keyboard dictation.');
@@ -1179,21 +1180,16 @@ async function recordVoice(reading=null) {
       if (recording!==session) return;
       recording=null;
       finishRecording(session);
-      if(reading) return readingStudio(reading,'Recording stopped unexpectedly. Try again or choose a file.');
       showSheet('Recording unavailable','<p>Try browser or keyboard dictation.</p>'+btn('voice','Dictation options','primary'));
     };
     recorder.start();
     session.timer=setTimeout(()=>finishRecording(session),25000);
-    if(reading) return showSheet('Recording your voice',recordingScript(reading)+
-      '<p class="request-status" role="status">Recording for up to 25 seconds.</p><div class="actions">'+
-      btn('stop-voice','Stop and preview','primary','mic')+btn('close','Discard')+'</div>');
     showSheet('Recording','<p class="request-status recording-status" role="status" data-pending="true">Speak now. Recording stops after 25 seconds.</p>'+
       '<div class="actions">'+btn('stop-voice','Transcribe recording','primary','mic')+btn('close','Discard')+'</div>');
   } catch {
     if (recording!==session) return;
     recording=null;
     finishRecording(session);
-    if(reading) return readingStudio(reading,'Allow microphone access in your browser or choose a recording below.');
     showSheet('Microphone unavailable','<p>Check your browser’s microphone permissions or use your keyboard’s dictation.</p>'+btn('focus-query','Use keyboard dictation','primary'));
   }
 }
@@ -1269,12 +1265,36 @@ function safeDelete(action,id,message) {
 document.addEventListener('click',async event=>{
   const control=event.target.closest('[data-action]');
   if (!control) {
-    if (event.target.closest('.nav-link[href="#discover"]') && page==='discover' && topic) { topic=''; startPage('discover'); }
+    if (event.target.closest('.nav-link[href="#discover"]')) {
+      topic=''; browseFilters={form:'',poet:'',era:''};
+      if(page==='discover')startPage('discover');
+    }
+    if (event.target.closest('.nav-link[href="#words"]') && page==='words')startPage('words');
     return;
   }
   const {action,value}=control.dataset;
   const entry=entryFor(value);
   switch (action) {
+    case 'browse-tab':
+      shelfTab=value; indexPage=0; render();
+      main.querySelector('.folio-tabs [aria-pressed=true]')?.focus({preventScroll:true});
+      reveal(main.querySelector('.index-lines,.tiles,.recording-shelf'),'--motion-sheet');
+      break;
+    case 'reshuffle': {
+      const tab=shelfTab;
+      nextEdition(page);
+      shelfTab=tab;
+      render();
+      reveal(main.querySelector('.keepsake'),'--motion-page',true);
+      main.querySelector('[data-action=reshuffle]')?.focus({preventScroll:true});
+      break;
+    }
+    case 'page-back':case 'page-forward':
+      indexPage=Math.max(0,indexPage+(action==='page-forward'?1:-1));
+      render();
+      main.querySelector('.index-meta')?.focus({preventScroll:true});
+      main.querySelector('.index-meta')?.scrollIntoView({block:'start'});
+      break;
     case 'set-theme':
       if (['system','light','dark'].includes(value)) {
         state.settings.theme=value; commit(); theme(); render();
@@ -1289,12 +1309,25 @@ document.addEventListener('click',async event=>{
       if (field.reportValidity()) runSearch(field.value,false);
       break;
     }
+    case 'explain-verse': {
+      showSheet('Explain this shair','<div class="verse-explanation"><p class="request-status" role="status"></p></div>');
+      const panel=dialog.querySelector('.verse-explanation');
+      await sheetTask(panel,assistantThinking,async signal=>{
+        const result=await api('search',{query:entry.urdu,online:true},signal);
+        if(!result.explanation?.meaning) throw new Error('An interpretation is unavailable right now. You can still tap individual Urdu words.');
+        return result.explanation;
+      },explanation=>{
+        if(page==='results' && active===entry){onlineExplanation=explanation;depth='quick';render();closeSheet();main.querySelector('.interpretation')?.scrollIntoView({block:'center'});}
+        else panel.innerHTML='<p>'+escape(explanation.meaning)+'</p>';
+      });
+      break;
+    }
     case 'entry': closeSheet(); showEntry(entry); break;
     case 'word-sheet': wordSheet(entry); dialog.dataset.word=value; break;
     case 'word-token': wordToken(value); break;
     case 'reading': {
       if (!entry?.urdu) break;
-      const deck=page==='home'?dailyReading().items:page==='discover'?selectVerses({mood:topic,...browseFilters}):selectVerses();
+      const deck=page==='home'?dailyReading().items:page==='discover'?filteredPoems():selectVerses();
       readerOrigin=location.href;
       history.pushState({sukhanReader:true},'','#read/'+entry.id);
       showReader(entry,deck);
@@ -1363,6 +1396,7 @@ document.addEventListener('click',async event=>{
     case 'copy-urdu': if(entry) await copy(entry.urdu); break;
     case 'copy-roman': if(entry) await copy(entry.roman); break;
     case 'share': if(entry) openCard(dialog,entry,byId[entry.poet]?.title,showSheet,announce); break;
+    case 'poet-index': topic=''; browseFilters={form:'',era:'',poet:value};navigate('discover');break;
     case 'topic': topic=value; browseFilters={form:'',poet:'',era:''}; navigate('discover'); break;
     case 'all-topics': topic=''; browseFilters={form:'',poet:'',era:''}; navigate('discover'); break;
     case 'daily-next': {
@@ -1378,7 +1412,7 @@ document.addEventListener('click',async event=>{
     }
     case 'daily-jump': document.querySelector('#daily-page')?.scrollIntoView({behavior:reducedMotion.matches?'instant':'smooth'}); break;
     case 'random': {
-      const choices=page==='discover'?selectVerses({mood:topic,...browseFilters}):poems;
+      const choices=page==='discover'?filteredPoems():poems;
       if (choices.length) showEntry(choices[Math.floor(Math.random()*choices.length)]);
       else announce('Change the poetry filters to pick a verse.');
       break;
@@ -1463,9 +1497,16 @@ document.addEventListener('click',async event=>{
     case 'install': if(installPrompt) { await installPrompt.prompt(); installPrompt=null; render(); } break;
   }
 });
+document.addEventListener('input',event=>{
+  if(event.target.id!=='word-filter')return;
+  wordFilter=event.target.value;
+  indexPage=0;
+  main.querySelector('#word-results').innerHTML=wordResults();
+});
 document.addEventListener('change',event=>{
   const field=event.target;
   if (field.dataset.daily || field.dataset.browse) {
+    if(field.dataset.browse)indexPage=0;
     if (field.dataset.daily==='mood') dailyMood=field.value;
     if (field.dataset.daily==='form') dailyForm=field.value;
     if (field.dataset.browse==='mood') topic=field.value;
