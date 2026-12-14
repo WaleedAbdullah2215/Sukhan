@@ -66,7 +66,7 @@
   background:linear-gradient(90deg,#1d122ee6 0%,#24112fc4 26%,#2e15394d 46%,transparent 56%),
     linear-gradient(0deg,#1c112d73 0%,transparent 15%);
 }
-[dir=rtl] .garden-stage video,[dir=rtl] .garden-stage::after {transform:scaleX(-1)}
+[dir=rtl] [data-story=letter] video,[dir=rtl] [data-story=letter]::after {transform:scaleX(-1)}
 .garden-controls {
   position:absolute;bottom:clamp(17px,1.8vw,30px);inset-inline-end:3%;
   display:flex;gap:10px;z-index:2;
@@ -249,7 +249,7 @@ body:has(.screening[open]) {overflow:hidden}
     aspect-ratio:1920/900;transform:translateX(-72.92%);
     mask-image:linear-gradient(transparent 6%,black 23%,black 90%,transparent);
   }
-  [dir=rtl] .garden-stage video {transform:translateX(-27.08%) scaleX(-1)}
+  [dir=rtl] [data-story=letter] video {transform:translateX(-27.08%) scaleX(-1)}
   .garden-stage::after {display:none}
   .garden-controls {inset-inline-end:4%;bottom:auto;top:14%;gap:6px}
   .garden-controls .icon-button {height:44px;width:44px}
@@ -293,4 +293,22 @@ body:has(.screening[open]) {overflow:hidden}
 }
 @media(prefers-reduced-motion:reduce) {
   .screening[open] {animation:none}
+}
+
+/* The lettering on the guest manuscript must remain legible in both layouts. */
+:root[data-home]:not([data-profile]) {
+  --evening:#173338;
+  --starlight:#ffe2a1;
+}
+:root[data-home]:not([data-profile]) .top {background:linear-gradient(#102828bd,transparent)}
+[data-story=punjab]::after {
+  background:linear-gradient(90deg,#0e2528f5,#172826cf 29%,#241c154d 47%,transparent 56%),
+    linear-gradient(0deg,#3219076b 0%,transparent 16%);
+}
+:root:not([data-profile]) .overture .chip {background:#1725209c}
+:root:not([data-profile]) .overture .search-form .primary {background:#26554a}
+:root:not([data-profile]) .overture .search-form>svg {color:#296157}
+:root[dir=rtl]:not([data-profile]) .overture-content {align-items:flex-end}
+@media(max-width:780px) {
+  [data-story=punjab]::after {display:none}
 }

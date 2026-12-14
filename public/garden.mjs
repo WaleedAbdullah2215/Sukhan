@@ -1,6 +1,6 @@
 import { icon } from './icons.mjs';
 
-// Keep the decoder and playhead when the daily selection or login changes.
+// Keep the playhead across daily selections. Replace the source on session changes.
 export function createGarden(reducedMotion, sheet, announce) {
   const movie=document.createElement('video');
   movie.muted=true;
@@ -8,8 +8,7 @@ export function createGarden(reducedMotion, sheet, announce) {
   movie.playsInline=true;
   movie.loop=true;
   movie.preload='none';
-  movie.poster='/assets/love-letter.webp';
-  movie.setAttribute('aria-label','Two cats share a poetry letter under a crescent moon.');
+  let film='', checking=false, sessionTimer;
   const stage=document.createElement('div');
   stage.className='garden-stage';
   const controls=document.createElement('div');
@@ -24,7 +23,6 @@ export function createGarden(reducedMotion, sheet, announce) {
   stage.append(movie,controls);
   const theater=document.createElement('dialog');
   theater.className='screening';
-  theater.setAttribute('aria-label','The poetry letter');
   const close=document.createElement('button');
   close.type='button';
   close.className='icon-button';
@@ -51,8 +49,8 @@ export function createGarden(reducedMotion, sheet, announce) {
       movie.pause();
       return;
     }
-    if(blocked && !userPlay) return;
-    if (!movie.hasAttribute('src') || movie.error) movie.src='/assets/love-letter.mp4';
+    if((blocked || checking) && !userPlay) return;
+    if (!movie.hasAttribute('src') || movie.error) movie.src=film+'.mp4';
     try {
       await movie.play();
       if(ticket===attempt) {blocked=false; buttons();}
@@ -98,7 +96,26 @@ export function createGarden(reducedMotion, sheet, announce) {
   });
   new MutationObserver(()=>sync()).observe(sheet,{attributes:true,attributeFilter:['open']});
   document.addEventListener('visibilitychange',()=>sync());
-  return slot=>{
+  return (slot,signedIn,pending)=>{
+    const next=signedIn?'/api/private/love-letter':'/assets/punjab';
+    if(next!==film) {
+      ++attempt;
+      if(theater.open) theater.close();
+      movie.pause();
+      movie.removeAttribute('src');
+      film=next;
+      blocked=false;
+      movie.poster=film+'.webp';
+      movie.load();
+      movie.setAttribute('aria-label',signedIn?'Two cats share a poetry letter under a crescent moon.':
+        'An Urdu poetry book turns its pages in the breeze above mustard fields in Punjab.');
+      theater.setAttribute('aria-label',signedIn?'The poetry letter':'An evening in Punjab');
+      stage.dataset.story=signedIn?'letter':'punjab';
+    }
+    // Let a remembered session resolve before fetching a full guest movie.
+    clearTimeout(sessionTimer);
+    checking=pending;
+    if (checking) sessionTimer=setTimeout(()=>{checking=false;sync();},1600);
     if (!slot) {
       if(theater.open) theater.close();
       observer?.disconnect();

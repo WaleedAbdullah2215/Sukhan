@@ -4,13 +4,16 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createServer } from '../server.mjs';
 
-test('the garden film supports Safari probes, seeks, end ranges and offline artwork',async t=>{
+test('the Punjab film supports Safari probes, seeks, end ranges and offline artwork',async t=>{
   const server=createServer({});
   server.listen(0,'127.0.0.1');
   await once(server,'listening');
   t.after(()=>server.close());
   const base='http://127.0.0.1:'+server.address().port;
-  const path='/assets/love-letter.mp4';
+  const path='/assets/punjab.mp4';
+  for(const ext of ['mp4','webp']) {
+    assert.equal((await fetch(base+'/assets/love-letter.'+ext)).status,404);
+  }
   const movie=await readFile(new URL('../public'+path,import.meta.url));
   const head=await fetch(base+path,{method:'HEAD'});
   assert.equal(head.status,200);
@@ -32,9 +35,9 @@ test('the garden film supports Safari probes, seeks, end ranges and offline artw
     assert.equal(res.headers.get('content-range'),'bytes */'+movie.length);
   }
   const sw=await (await fetch(base+'/sw.js')).text();
-  assert.match(sw,/love-letter\.webp/);
-  assert.doesNotMatch(sw,/love-letter\.mp4/);
-  const poster=await fetch(base+'/assets/love-letter.webp');
+  assert.match(sw,/punjab\.webp/);
+  assert.doesNotMatch(sw,/love-letter|punjab\.mp4/);
+  const poster=await fetch(base+'/assets/punjab.webp');
   assert.equal(poster.headers.get('content-type'),'image/webp');
   assert.equal(Buffer.from(await poster.arrayBuffer()).subarray(8,12).toString(),'WEBP');
 });

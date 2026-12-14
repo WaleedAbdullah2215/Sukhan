@@ -53,6 +53,15 @@ function readDrafts(input, format) {
 
 export function createRoom({render, profile, api, announce, openSheet, closeSheet, imageData, catalogCandidates, navigateToHome, listenText, renderVerse}) {
   let data=null, loading=true, draft=null, drafts=[], selected='', savedOnly=false, message='', generation=0, shelf='', search='', shelfKind='All types', animated=false;
+  const changes=typeof BroadcastChannel==='function'?new BroadcastChannel('sukhan-session'):null;
+  changes?.addEventListener('message',event=>{
+    if (event.data==='signin') refresh();
+    if (event.data==='signout') {
+      ++generation;
+      loading=false;
+      update(null);draft=null;drafts=[];closeSheet();navigateToHome('home');render();
+    }
+  });
   function update(value) {
     const changed=data?.role!==value?.role;
     data=value;
@@ -305,7 +314,7 @@ export function createRoom({render, profile, api, announce, openSheet, closeShee
         }
         case 'saved-only': savedOnly=!savedOnly; render(); break;
         case 'signout':
-          await api('private/signout',{}); ++generation; update(null); selected=''; shelf=''; draft=null; drafts=[]; closeSheet(); navigateToHome('home'); break;
+          await api('private/signout',{}); changes?.postMessage('signout'); ++generation; update(null); selected=''; shelf=''; draft=null; drafts=[]; closeSheet(); navigateToHome('home'); break;
         case 'new': editorSheet(); break;
         case 'edit': editorSheet(data.queue.find(entry=>entry.id===value)); break;
         case 'move': await mutate('move',{id:value}); render(); break;
@@ -313,7 +322,7 @@ export function createRoom({render, profile, api, announce, openSheet, closeShee
           openSheet('Remove selection?','<p>Delivered letters stay in the archive.</p><div class="actions">'+action('confirm-remove','Remove selection','primary',value)+'</div>'); break;
         case 'confirm-remove': await mutate('remove',{id:value}); closeSheet(); render(); break;
         case 'publish': await mutate('publish',{}); render(); announce('Today’s letter is available.'); break;
-        case 'listen': if (current) listenText(current.entry.urdu,{privateLetter:true}); break;
+        case 'listen': if (current) listenText(current.entry.urdu,{privateLetter:true,roman:current.entry.roman}); break;
         case 'listen-meaning': if (current) listenText(current.entry.meaning,{privateLetter:true}); break;
         case 'listen-note': if (current) listenText(current.entry.note,{privateLetter:true}); break;
         case 'reaction': await mutate('reaction',{day:value,reaction:!current.reaction}); render(); break;
@@ -372,7 +381,7 @@ export function createRoom({render, profile, api, announce, openSheet, closeShee
     try {
       if (id==='signin') {
         await api('private/signin',{key:payload.key}); await refresh(); selected='';
-        if (data) navigateToHome('home');
+        if (data) { changes?.postMessage('signin'); navigateToHome('home'); }
       } else if (id==='shelf') {
         search=payload.query.trim(); shelfKind=payload.kind; render();
       } else if (id==='seed') {
@@ -423,6 +432,7 @@ export function createRoom({render, profile, api, announce, openSheet, closeShee
     } finally { if (submit) submit.disabled=false; }
   });
   return { view, welcome, personalHome, refresh, sendCouplet: id=>mutate('send-couplet',{id}),
+    get checkingSession() { return loading && !data; },
     get deviceVoice() { return data?.deviceVoice===true; },
     hasSentCouplet: id=>Boolean(data?.letters.some(letter=>letter.id==='sent-'+data.day+'-'+id)), get active() { return Boolean(data); },
     get scene() { return [data?.role || (loading?'loading':'signin'),shelf,selected]; } };

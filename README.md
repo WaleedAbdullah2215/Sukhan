@@ -41,6 +41,14 @@ An existing OpenAI-compatible deployment can keep using `AI_API_KEY`, `AI_BASE_U
 
 ### Read aloud in your own voice
 
+**To keep a reading for both accounts**, sign in as the editor, choose a shair and tap **Listen → Record my reading**. Read the two Urdu lines once. Where available, Roman Urdu appears under each line. Tap **Stop and preview → Save for both of us**. The microphone stops at 25 seconds. You can also choose a clip up to 30 seconds and 8 MB. The browser converts it to a mono WAV and balances its volume before preview. Only saving sends the recording to the private room.
+
+For a generated version, use **Adjust pronunciation** to try vowel marks and a slower pace without editing the poem. When a generated reading sounds right, the editor can choose **Keep this AI reading → Save for both of us** for clips up to 30 seconds. The player labels saved AI readings separately from original recordings. Generated pronunciation can vary, especially with ambiguous Urdu spellings and names.
+
+**Listen** checks for a saved take before starting the voice model. Either signed-in account can play a saved clip without downloading model weights. The editor can replace or remove it in the player. Changes in spacing and line breaks still match, while changes to spelling, punctuation or vowel marks create a different passage. The server stores recordings separately from letters in the Postgres table `sukhan_readings`, or beside the local private file. The app limits the library to 64 MB of audio. Include that storage when backing up the private room.
+
+### Set up the on-device narrator
+
 Sukhan can generate Urdu audio with a preset voice using [Gemini Flash-Lite TTS](https://aistudio.google.com/docs/pricing#gemini-3.8-flash-lite-tts) on the existing Free Tier project. On a private letter, choosing online playback sends the verse for synthesis. [Google’s hosted voice replication](https://aistudio.google.com/docs/voice-replication) requires a paid tier. A personal voice can run on the signed-in reader’s own device using [OmniVoice](https://huggingface.co/k2-fsa/OmniVoice) and the [VocoLoco WebGPU engine](https://github.com/Magkino/vocoloco_tts/tree/main/workers/engine). No separate inference server is involved. The model download is about 1.3 GB per device. The browser must support WebGPU with `shader-f16` and private file storage. VocoLoco lists iOS 26 as the iPhone baseline. Actual speed and available memory depend on the device.
 
 1. Record 3–10 seconds of your own Urdu in a quiet room. Save the WAV and a UTF-8 text file with exactly what you said outside this repository.

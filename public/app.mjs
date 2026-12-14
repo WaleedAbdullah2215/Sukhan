@@ -5,6 +5,8 @@ import { icon } from './icons.mjs';
 import { load, persist, storageKey, record, saveEntry, removeSaved } from './storage.mjs';
 import { openCard } from './card.mjs';
 import { createRoom } from './room.mjs';
+import { readingKey, prepareTake, encodeTake } from './voice-takes.mjs';
+import { spokenUrdu } from './recital.mjs';
 import { voiceDownloadsRemaining } from './personal-voice.mjs';
 import { dailyDeck, readingDay, selectVerses, eras, forms } from './reading.mjs';
 import { recordings, spokenSource, tarannumSource } from './recitations.mjs';
@@ -79,7 +81,12 @@ const hint=(title,message)=>'<div class="empty"><strong>'+escape(title)+'</stron
 const heading=(title,message='')=>'<div class="page-head"><h1>'+escape(translated(title))+'</h1>'+(message?'<p>'+escape(message)+'</p>':'')+'</div>';
 
 const room=createRoom({
-  render:()=>{ if (page==='our-sukhan' || ['home','results','library','learn','words'].includes(page) && document.activeElement?.id!=='query') render(); },
+  render:()=>{
+    if (page==='home' && document.activeElement?.id==='query') {
+      mountGarden(main.querySelector('.garden-slot'),room.active,room.checkingSession);
+      return;
+    }
+    if (page==='our-sukhan' || ['home','results','library','learn','words'].includes(page) && document.activeElement?.id!=='query') render(); },
   profile: nextRole=>{
     if (role===nextRole) return;
     role=nextRole;
@@ -108,7 +115,7 @@ function commit() {
   catch { announce('Device storage is unavailable. Export your library before closing.'); return false; }
 }
 function tintBrowser() {
-  document.querySelector('meta[name="theme-color"]').content=page==='home'?'#201633':getComputedStyle(document.documentElement).getPropertyValue('--paper').trim();
+  document.querySelector('meta[name="theme-color"]').content=page==='home'?(role?'#201633':'#173338'):getComputedStyle(document.documentElement).getPropertyValue('--paper').trim();
 }
 function theme() {
   const dark=state.settings.theme==='dark' || state.settings.theme==='system' && matchMedia('(prefers-color-scheme: dark)').matches;
@@ -580,7 +587,7 @@ function render() {
   const nextScene=JSON.stringify([page,page==='results'?[active?.id,queryText,pending]:page==='discover'?topic:
     page==='library'?[libraryFilter,collectionId]:page==='our-sukhan'?room.scene:page==='reader'?readerEntry.id:page==='home'?role:null]);
   main.innerHTML=view[page]();
-  mountGarden(main.querySelector('.garden-slot'));
+  mountGarden(main.querySelector('.garden-slot'),room.active,room.checkingSession);
   if (scene && scene!==nextScene && !reducedMotion.matches) {
     sceneAnimation?.cancel();
     const target=page==='results'?main.querySelector('.reading'):page==='reader'?main.querySelector('.reader-plate'):main;
@@ -782,23 +789,120 @@ function deviceVoice(text,language) {
   speechSynthesis.cancel();
   speechSynthesis.speak(utterance);
 }
-async function listenText(text,{privateLetter=false,pronunciation='',language=/\p{Script=Arabic}/u.test(text)?'ur':'en',sample=false}={}) {
+const generatedLabel='Waleed’s voice · generated on this device';
+const savedLabel=generated=>generated?'Waleed’s voice · saved AI reading':'Waleed’s original recording';
+function readingTools(host,reading,generatedBytes) {
+  if(!role || !host || !reading) return;
+  const {text,saved,language}=reading;
+  const tools=document.createElement('div');
+  tools.className='reading-tools actions';
+  const add=(name,symbol,fn)=>{
+    const b=document.createElement('button');
+    b.type='button';
+    b.className='outline';
+    b.innerHTML=icon(symbol,17)+escape(name);
+    b.onclick=fn;
+    tools.append(b);
+  };
+  if(role==='editor') {
+    if(!saved && generatedBytes?.byteLength<=1440044)
+      add('Keep this AI reading','heart',()=>previewReading(reading,null,generatedBytes));
+    add(saved?'Replace recording':'Record my reading','mic',()=>readingStudio(reading));
+    if(saved) add('Remove recording','trash',()=>{
+      showSheet('Remove this recording?','<p>Both of you will hear generated speech again for this passage.</p>'+
+        '<div class="actions">'+btn('close','Cancel')+'<button class="primary" type="submit">Remove recording</button></div><p class="request-status" role="status"></p>');
+      dialog.querySelector('.primary').onclick=()=>sheetTask(dialog,'Removing…',async signal=>
+        api('private/reading',{id:await readingKey(text),operation:'delete'},signal),()=>{
+        voiceClips.delete(language+'\n'+text);closeSheet();announce('Recording removed.');
+      });
+    });
+  }
+  if(!saved && language==='ur' && /\p{Script=Arabic}/u.test(text)) add('Adjust pronunciation','sound',()=>{
+    showSheet('Adjust pronunciation','<form id="pronunciation" class="assistant-form">'+
+      '<label for="spoken">Change the sounds or add vowel marks. The poem stays as written.</label>'+
+      '<textarea class="field ur" id="spoken" lang="ur" dir="rtl" rows="4" required>'+escape(reading.spoken)+'</textarea>'+
+      '<label>Reading pace <select class="field" name="pace"><option value="1">Natural</option><option value="0.88">Slower</option></select></label>'+
+      '<button type="submit" class="primary">Try this reading</button></form>');
+    const form=dialog.querySelector('#pronunciation');
+    form.elements.pace.value=String(reading.pace);
+    form.onsubmit=event=>{
+      event.preventDefault(); event.stopPropagation();
+      const spoken=form.querySelector('#spoken').value.trim();
+      if(spoken) listenText(text,{...reading,spoken,pace:Number(form.elements.pace.value),retry:true});
+    };
+  });
+  if(tools.childElementCount)host.append(tools);
+}
+function passageHtml(text) {
+  return /\p{Script=Arabic}/u.test(text)?'<p lang="ur" dir="rtl" class="ur narration-text">'+escape(text)+'</p>':
+    '<p class="narration-text" dir="auto">'+escape(text)+'</p>';
+}
+function recordingScript({text,roman}) {
+  const transcription=roman || catalog.find(entry=>entry.urdu===text)?.roman;
+  if(!transcription) return passageHtml(text);
+  const lines=text.split('\n'), hints=transcription.split('\n');
+  if(lines.length!==hints.length) return passageHtml(text);
+  return '<div class="recording-script">'+lines.map((line,i)=>passageHtml(line)+
+    '<p class="muted" dir="ltr" lang="ur-Latn">'+escape(hints[i])+'</p>').join('')+'</div>';
+}
+function readingStudio(reading,problem='') {
+  showSheet('Record my reading',recordingScript(reading)+
+    (problem?'<p role="alert">'+escape(problem)+'</p>':'')+
+    '<p>Read these words in a quiet room. You can listen back before sharing the take in Our Sukhan.</p>'+
+    '<div class="actions"><button type="button" class="primary" data-start-take>'+icon('mic',17)+'Start recording</button></div>'+
+    '<label class="room-field">Or choose a recording up to 30 seconds long<input type="file" accept="audio/*" class="field"></label>');
+  const start=dialog.querySelector('[data-start-take]');
+  start.hidden=!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder;
+  start.onclick=()=>recordVoice(reading);
+  dialog.querySelector('input').onchange=event=>{
+    if(event.target.files[0])previewReading(reading,event.target.files[0]);
+  };
+}
+async function previewReading(reading,blob,generatedBytes) {
+  const generated=Boolean(generatedBytes);
+  showSheet('Review your reading','<div class="narration-player">'+passageHtml(reading.text)+
+    '<p class="request-status" role="status">Preparing preview…</p><audio controls hidden aria-label="Your recording"></audio>'+
+    '<div class="actions"><button type="button" class="outline">Try again</button>'+
+    '<button type="submit" class="primary" hidden>'+(reading.saved?'Replace for both of us':'Save for both of us')+'</button></div></div>');
+  const panel=dialog.querySelector('.narration-player');
+  const status=panel.querySelector('.request-status');
+  panel.querySelector('.outline').onclick=()=>generated?listenText(reading.text,{...reading,retry:true}):readingStudio(reading);
+  try{
+    const bytes=generatedBytes || await prepareTake(blob);
+    if(!dialog.open||!panel.isConnected) return;
+    const audio=panel.querySelector('audio');
+    playbackURL=URL.createObjectURL(new Blob([bytes],{type:'audio/wav'}));
+    audio.src=playbackURL;audio.hidden=false;
+    status.textContent=generated?'Check the pronunciation. Both of you will hear this version, labeled as an AI reading.':
+      'Listen back. Saving shares this exact reading with the other person in Our Sukhan.';
+    const save=panel.querySelector('.primary');
+    save.hidden=false;
+    save.onclick=()=>sheetTask(panel,'Saving your recording…',async signal=>{
+      const id=await readingKey(reading.text);
+      return api('private/reading',{id,audio:await encodeTake(bytes),operation:'save',generated},signal);
+    },()=>{
+      voiceClips.delete(reading.language+'\n'+reading.text);
+      playNarration(bytes,savedLabel(generated),{...reading,saved:true});
+    });
+  }catch(error){status.textContent=error.message;}
+}
+async function listenText(text,{privateLetter=false,pronunciation='',language=/\p{Script=Arabic}/u.test(text)?'ur':'en',sample=false,
+  spoken=language==='ur'?spokenUrdu(text):text,pace=1,retry=false,roman=''}={}) {
   if (!text?.trim()) return;
-  const cached=voiceClips.get(language+'\n'+text);
-  if (role && cached) return playNarration(cached,'Waleed’s voice · generated on this device');
-  showSheet(sample?'Try Waleed’s voice':'Listen','<form id="listen-form" class="assistant-form">'+
-    (/\p{Script=Arabic}/u.test(text)?'<p lang="ur" dir="rtl" class="ur narration-text">'+escape(text)+'</p>':
-      '<p class="narration-text" dir="auto">'+escape(text)+'</p>')+
+  const reading={text,privateLetter,pronunciation,language,sample,spoken,pace,roman};
+  const cached=!retry && voiceClips.get(language+'\n'+text);
+  showSheet(sample?'Try Waleed’s voice':'Listen','<form id="listen-form" class="assistant-form">'+passageHtml(text)+
     (pronunciation?'<p class="muted narration-note">'+escape(pronunciation)+'</p>':'')+
     '<p class="muted narration-note" id="listen-note" hidden></p><p class="request-status" role="status"></p>'+
     '<progress class="voice-progress" max="100" aria-label="Voice download progress" hidden></progress>'+
     '<div class="actions" id="listen-actions"></div></form>');
   const form=dialog.querySelector('#listen-form');
+  readingTools(form,reading);
   const actions=form.querySelector('#listen-actions');
   const note=form.querySelector('#listen-note');
   const standard='<button type="submit" value="standard" class="outline">Use standard voice</button>';
   const device='<button type="button" class="outline" data-device-voice>'+icon('sound',17)+'Use device voice</button>';
-  const retry='<button type="button" class="primary" data-retry-voice>Try again</button>';
+  const retryButton='<button type="button" class="primary" data-retry-voice>Try again</button>';
   const audioOptions=sample?'':standard+(privateLetter?'':' '+device);
   let voice;
   function options(message,html) {
@@ -811,19 +915,30 @@ async function listenText(text,{privateLetter=false,pronunciation='',language=/\
     event.stopPropagation();
     if (event.submitter?.value==='personal' && voice) {
       options('',audioOptions);
-      preparePersonalVoice(form,text,language,voice);
+      preparePersonalVoice(form,reading,voice);
     } else if (event.submitter?.value==='standard') prepareAudio(form,text,{language,privateLetter});
   });
   form.addEventListener('click',event=>{
     if (event.target.closest('[data-device-voice]')) deviceVoice(text,language);
-    if (event.target.closest('[data-retry-voice]')) listenText(text,{privateLetter,pronunciation,language,sample});
+    if (event.target.closest('[data-retry-voice]')) listenText(text,{...reading,retry:true});
   });
   if (navigator.onLine===false) {
+    if(role && cached) return playNarration(cached.audio,generatedLabel,cached.reading);
     options('Connect to the internet to use Waleed’s voice.',sample?'':device);
     return;
   }
   let result;
   await sheetTask(form,'Checking the narrator…',async signal=>{
+    if(role) {
+      const take=await api('private/reading',{id:await readingKey(text)},signal).catch(error=>{
+        if(error.status===401) return {signIn:true};
+        throw new Error('Couldn’t check for a saved recording. Try again or choose another voice.');
+      });
+      signal.throwIfAborted();
+      if(take?.signIn) {room.refresh();return {kind:'sign-in'};}
+      if(take?.audio) return {kind:'take',generated:take.generated,audio:Uint8Array.from(atob(take.audio),char=>char.charCodeAt(0))};
+      if(cached) return {kind:'cached'};
+    }
     if (personalVoiceAvailable===undefined && !room.deviceVoice) await refreshAiCapabilities();
     signal.throwIfAborted();
     if (personalVoiceAvailable===false && !room.deviceVoice) return {kind:'standard'};
@@ -838,9 +953,11 @@ async function listenText(text,{privateLetter=false,pronunciation='',language=/\
     return {kind:'personal',voice:await response.json(),remaining:await voiceDownloadsRemaining()};
   },value=>{result=value;});
   if (!dialog.open || !form.isConnected) return;
-  if (!result) return options('',retry+audioOptions);
+  if (!result) return options('',retryButton+audioOptions);
   const status=form.querySelector('.request-status');
   status.textContent='';
+  if(result.kind==='take') return playNarration(result.audio,savedLabel(result.generated),{...reading,saved:true});
+  if(result.kind==='cached') return playNarration(cached.audio,generatedLabel,cached.reading);
   if (result.kind==='sign-in') {
     return options('Sign in to Our Sukhan to hear Waleed’s voice.',
       btn('listen-signin','Sign in to Our Sukhan','primary')+audioOptions);
@@ -860,7 +977,7 @@ async function listenText(text,{privateLetter=false,pronunciation='',language=/\
       '<button type="submit" value="personal" class="primary">Download and listen</button>'+audioOptions);
   }
   options('',audioOptions);
-  preparePersonalVoice(form,text,language,voice);
+  preparePersonalVoice(form,reading,voice);
 }
 function prepareAudio(form,text,{language,privateLetter}) {
   sheetTask(form,'Preparing audio…',signal=>api(role || privateLetter?'private/listen':'listen',{
@@ -870,18 +987,20 @@ function prepareAudio(form,text,{language,privateLetter}) {
     playNarration(bytes,result.personal?'Waleed’s voice':'Standard narration');
   });
 }
-function playNarration(bytes,label) {
+function playNarration(bytes,label,reading) {
   showSheet('Listen','<div class="narration-player"><p class="muted">'+escape(label)+'</p>'+
     '<audio controls aria-label="'+escape(label)+'"></audio><div class="actions" hidden data-play-when-ready>'+
     btn('play-ready','Play audio','primary','sound')+'</div><p class="request-status" role="status"></p></div>');
   const audio=dialog.querySelector('audio');
+  readingTools(dialog.querySelector('.narration-player'),reading,bytes);
   const playButton=dialog.querySelector('[data-play-when-ready]');
   playbackURL=URL.createObjectURL(new Blob([bytes],{type:'audio/wav'}));
   audio.src=playbackURL;
   audio.addEventListener('play',()=>{playButton.hidden=true;});
   audio.play().catch(()=>{if (audio.isConnected) playButton.hidden=false;});
 }
-async function preparePersonalVoice(form,text,language,voice) {
+async function preparePersonalVoice(form,reading,voice) {
+  const {text,spoken,language,pace}=reading;
   const meter=form.querySelector('progress');
   const status=form.querySelector('.request-status');
   let played=false;
@@ -913,13 +1032,13 @@ async function preparePersonalVoice(form,text,language,voice) {
       signal.addEventListener('abort',abort,{once:true});
       worker.addEventListener('message',receive);
       worker.addEventListener('error',failed,{once:true});
-      worker.postMessage({text,voice,language});
+      worker.postMessage({text:spoken,voice,language,pace});
     });
   },audio=>{
     played=true;
     if (voiceClips.size>=8) voiceClips.delete(voiceClips.keys().next().value);
-    voiceClips.set(language+'\n'+text,audio);
-    playNarration(audio,'Waleed’s voice · generated on this device');
+    voiceClips.set(language+'\n'+text,{audio,reading});
+    playNarration(audio,generatedLabel,reading);
   });
   meter.hidden=true;
   if (!played && dialog.open && form.isConnected) {
@@ -1019,7 +1138,7 @@ function finishRecording(session) {
   if (session.recorder?.state==='recording') session.recorder.stop();
   session.stream?.getTracks().forEach(track=>track.stop());
 }
-async function recordVoice() {
+async function recordVoice(reading=null) {
   if (recording) return;
   const session={};
   recording=session;
@@ -1028,7 +1147,7 @@ async function recordVoice() {
     session.stream=await navigator.mediaDevices.getUserMedia({audio:true});
     if (recording!==session) { finishRecording(session); return; }
     const supported=['audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus'].find(type=>MediaRecorder.isTypeSupported(type));
-    const recorder=new MediaRecorder(session.stream,supported?{mimeType:supported,audioBitsPerSecond:64000}:undefined);
+    const recorder=new MediaRecorder(session.stream,supported?{mimeType:supported,audioBitsPerSecond:reading?128000:64000}:undefined);
     session.recorder=recorder;
     const chunks=[];
     recorder.ondataavailable=event=>{ if (event.data.size) chunks.push(event.data); };
@@ -1038,6 +1157,7 @@ async function recordVoice() {
       finishRecording(session);
       const type=(recorder.mimeType || chunks[0]?.type || '').split(';')[0];
       const clip=new Blob(chunks,{type:type==='audio/mp4'?'audio/m4a':type});
+      if(reading) return previewReading(reading,clip);
       showSheet('Dictate in Urdu','<div id="recording-status"><p class="request-status" role="status"></p>'+btn('voice','Record again')+'</div>');
       sheetTask(dialog.querySelector('#recording-status'),assistantName+' is transcribing…',async signal=>{
         if (!clip.size || !clip.type) throw new Error('No supported audio was recorded. Try browser or keyboard dictation.');
@@ -1059,16 +1179,21 @@ async function recordVoice() {
       if (recording!==session) return;
       recording=null;
       finishRecording(session);
+      if(reading) return readingStudio(reading,'Recording stopped unexpectedly. Try again or choose a file.');
       showSheet('Recording unavailable','<p>Try browser or keyboard dictation.</p>'+btn('voice','Dictation options','primary'));
     };
     recorder.start();
     session.timer=setTimeout(()=>finishRecording(session),25000);
+    if(reading) return showSheet('Recording your voice',recordingScript(reading)+
+      '<p class="request-status" role="status">Recording for up to 25 seconds.</p><div class="actions">'+
+      btn('stop-voice','Stop and preview','primary','mic')+btn('close','Discard')+'</div>');
     showSheet('Recording','<p class="request-status recording-status" role="status" data-pending="true">Speak now. Recording stops after 25 seconds.</p>'+
       '<div class="actions">'+btn('stop-voice','Transcribe recording','primary','mic')+btn('close','Discard')+'</div>');
   } catch {
     if (recording!==session) return;
     recording=null;
     finishRecording(session);
+    if(reading) return readingStudio(reading,'Allow microphone access in your browser or choose a recording below.');
     showSheet('Microphone unavailable','<p>Check your browser’s microphone permissions or use your keyboard’s dictation.</p>'+btn('focus-query','Use keyboard dictation','primary'));
   }
 }
@@ -1211,7 +1336,7 @@ document.addEventListener('click',async event=>{
       catch { document.querySelector('#query').focus(); announce('Paste into the search field using your keyboard.'); }
       break;
     case 'close': closeSheet(); break;
-    case 'speak': if (entry) listenText(entry.urdu,{pronunciation:entry.pronunciation}); break;
+    case 'speak': if (entry) listenText(entry.urdu,{pronunciation:entry.pronunciation,roman:entry.roman}); break;
     case 'listen-text': listenText(value); break;
     case 'listen-meaning': listenText(value,{language:state.settings.language==='roman' || /\p{Script=Arabic}/u.test(value)?'ur':'en'}); break;
     case 'listen-test': listenText('ہر لفظ ایک نئی کہانی سناتا ہے۔',{sample:true}); break;
@@ -1543,5 +1668,6 @@ setInterval(()=>{
   field.placeholder=searchPrompt();
 },6400);
 window.addEventListener('online',refreshAiCapabilities);
+window.addEventListener('pageshow',event=>{ if(event.persisted) room.refresh(); });
 document.addEventListener('visibilitychange',()=>{ if (!document.hidden) refreshAiCapabilities(); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
