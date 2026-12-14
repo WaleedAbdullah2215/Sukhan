@@ -32,7 +32,12 @@ export function baitChoices(letter,used) {
 }
 
 export function baitOpening(day) {
-  const starters=poems.filter(entry=>baitChoices(chainLetter(entry.urdu,true),[entry.id]).length);
+  const initials=new Map();
+  for(const p of poems){
+    const key=chainLetter(p.urdu);
+    initials.set(key,1+(initials.get(key)||0));
+  }
+  const starters=poems.filter(p=>(initials.get(chainLetter(p.urdu,true))||0)>Number(chainLetter(p.urdu)===chainLetter(p.urdu,true)));
   return starters[day%starters.length] || poems[day%poems.length];
 }
 

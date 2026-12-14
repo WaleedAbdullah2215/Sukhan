@@ -1,3 +1,4 @@
+import { addEdition } from './edition.mjs';
 import { additionalPoems, selectedWords } from './selections.mjs';
 
 const dictionary = name => 'https://www.rekhtadictionary.com/meaning-of-' + name;
@@ -116,6 +117,7 @@ export const topics = [
 words.push(...selectedWords);
 poems.push(...additionalPoems.filter(entry=>entry.type==='shair'));
 references.push(...additionalPoems.filter(entry=>entry.type!=='shair'));
+addEdition(words,poems,poets);
 for (const entry of [...poems,...references]) entry.form ||= 'ghazal';
 export const catalog = [...words,...poems,...references,...poets];
 poets[0].portrait={path:'/assets/ghalib.webp',credit:'Archival portrait of Ghalib, 1868',source:'https://commons.wikimedia.org/wiki/File:A_print_of_what_apparently_the_only_photo_taken_of_Galib.jpg'};
@@ -124,6 +126,6 @@ export const byId = Object.fromEntries(catalog.map(entry => [entry.id,entry]));
 export function letterSelection(entry) {
   const vocabulary = [...new Set(Object.values(entry.terms || {}))].map(id=>byId[id])
     .filter(Boolean).map(word=>word.title+' — '+word.meaning).join('\n');
-  return {urdu:entry.urdu,roman:entry.roman,poet:byId[entry.poet]?.title || '',meaning:entry.meaning,
+  return {urdu:entry.urdu,roman:entry.roman,poet:byId[entry.poet]?.title || '',meaning:entry.archive?'Vocabulary · '+entry.meaning:entry.meaning,
     romanMeaning:entry.romanMeaning,detail:entry.detail,vocabulary,theme:entry.tags?.[0] || '',source:entry.source || '',work:entry.work || ''};
 }

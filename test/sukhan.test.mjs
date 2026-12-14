@@ -21,7 +21,7 @@ test('Urdu, Roman Urdu, phonetic fragments and literary questions resolve to the
   assert.equal(lookup('I want to know whether two different poets wrote something about hijr').entry,null);
   assert.equal(lookup('a mysterious line that has no catalog entry').entry,null);
   assert.equal(findTopic('poetry about loneliness')[0],'Tanhaai');
-  assert.deepEqual(versesContaining('عِشق').map(entry=>entry.id),['ishq-ne-ghalib','sitaron-se-aage']);
+  assert.deepEqual(versesContaining('عِشق').filter(entry=>!entry.archive).map(entry=>entry.id),['ishq-ne-ghalib','sitaron-se-aage']);
   assert.ok(versesContaining('گوارا').some(entry=>entry.id==='gawara-ghazal'));
   assert.deepEqual(versesContaining('عش'),[]);
   for (const entry of poems) {
