@@ -18,8 +18,17 @@ const mime = {'.html':'text/html','.mjs':'text/javascript','.js':'text/javascrip
 
 // Safari probes the first bytes before starting inline video. Stream only the
 // range requested instead of buffering the entire movie for each seek.
-async function streamMovie(req,res,path,size) {
-  const headers={'Content-Type':'video/mp4','Cache-Control':'public, max-age=604800','Accept-Ranges':'bytes'};
+async function serveRoomFilm(req,res,name) {
+  const path=fileURLToPath(new URL('./room-media/'+name,import.meta.url));
+  const {size}=await stat(path);
+  if(name.endsWith('.mp4')) return streamMovie(req,res,path,size,'private, no-store');
+  res.writeHead(200,{'Content-Type':'image/webp','Content-Length':size,'Cache-Control':'private, no-store'});
+  if(req.method==='HEAD') return res.end();
+  await pipeline(createReadStream(path),res);
+}
+
+async function streamMovie(req,res,path,size,cache='public, max-age=604800') {
+  const headers={'Content-Type':'video/mp4','Cache-Control':cache,'Accept-Ranges':'bytes'};
   const range=req.method==='GET' && /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
   let start=0,end=size-1;
   if (range) {
@@ -173,7 +182,7 @@ export function createServer(config=process.env) {
     }
     if (++limits.get(key).total>18) throw new RequestError(429,'Too many requests. Please wait a minute.');
   }
-  const privateSpace=createPrivateSpace(config,{json,body,rate,requireText,narrate,RequestError});
+  const privateSpace=createPrivateSpace(config,{json,body,rate,requireText,narrate,serveRoomFilm,RequestError});
   const server=http.createServer(async (req,res) => {
     res.setHeader('X-Content-Type-Options','nosniff');
     res.setHeader('Referrer-Policy','no-referrer');

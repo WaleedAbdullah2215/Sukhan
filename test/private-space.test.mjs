@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { createServer } from '../server.mjs';
 import { nextSelection } from '../private-space.mjs';
 import { csvRows } from '../public/room.mjs';
+import { pcmWav } from '../public/recital.mjs';
 
 test('delivery respects date, priority, theme, and prevents accidental repetition',()=>{
   const day='2026-12-09';
@@ -66,6 +67,36 @@ test('private letters are isolated by role, delivered as snapshots, and survive 
   assert.equal((await request('signin',{key:'bad'})).status,401);
   let editor=await signIn(editorKey);
   const reader=await signIn(readerKey);
+  for(const ext of ['mp4','webp']) {
+    const url=base+'/api/private/love-letter.'+ext;
+    assert.equal((await fetch(url)).status,401);
+    for(const cookie of [editor,reader]) {
+      const head=await fetch(url,{method:'HEAD',headers:{cookie}});
+      assert.equal(head.status,200);
+      assert.match(head.headers.get('cache-control'),/private, no-store/);
+      if(ext==='mp4') {
+        const probe=await fetch(url,{headers:{cookie,range:'bytes=0-1'}});
+        assert.equal(probe.status,206);
+        assert.equal((await probe.arrayBuffer()).byteLength,2);
+      }
+    }
+  }
+  const passage={id:'a'.repeat(64)};
+  const audio=Buffer.from(pcmWav(new Float32Array(24000).fill(.1))).toString('base64');
+  const save={...passage,operation:'save',audio};
+  assert.equal((await request('reading',passage)).status,401);
+  assert.equal((await request('reading',{id:'../private.json'},editor)).status,400);
+  assert.equal((await request('reading',{...save,audio:'invalid'},reader)).status,403);
+  assert.equal((await request('reading',{...save,audio:'invalid'},editor)).status,400);
+  assert.deepEqual(await (await request('reading',save,editor)).json(),{saved:true});
+  const take=await request('reading',passage,reader);
+  assert.equal(take.headers.get('cache-control'),'no-store');
+  assert.deepEqual(await take.json(),{audio,generated:false});
+  assert.equal((await request('reading',{...save,generated:true},editor)).status,200);
+  assert.deepEqual(await (await request('reading',passage,reader)).json(),{audio,generated:true});
+  assert.equal((await request('reading',{...passage,operation:'delete'},reader)).status,403);
+  assert.equal((await request('reading',{...passage,operation:'delete'},editor)).status,200);
+  assert.equal((await (await request('reading',passage,reader)).json()).audio,null);
   const voice=await request('voice-profile',undefined,reader);
   assert.equal(voice.headers.get('cache-control'),'no-store');
   assert.deepEqual(await voice.json(),voiceProfile);

@@ -1,3 +1,4 @@
+import { roomReadings } from './readings.mjs';
 import { deviceSessions, sessionAge } from './device-sessions.mjs';
 import { postgresStore } from './postgres-store.mjs';
 import { mergeAnthology, similarSources, literaryKinds, letterCategories } from './anthology.mjs';
@@ -64,7 +65,7 @@ export function nextSelection(state, day, seed = '') {
   return available[0] || null;
 }
 
-export function createPrivateSpace(config, { json, body, rate, requireText, narrate, RequestError }) {
+export function createPrivateSpace(config, { json, body, rate, requireText, narrate, serveRoomFilm, RequestError }) {
   const credentials = Object.fromEntries(profiles.map(role => {
     const prefix = 'SUKHAN_' + role.toUpperCase();
     const key = config[prefix + '_KEY'];
@@ -82,6 +83,7 @@ export function createPrivateSpace(config, { json, body, rate, requireText, narr
     return result;
   }
   const file = resolve(config.SUKHAN_PRIVATE_FILE || '.sukhan-private/space.json');
+  const readings=roomReadings({database,directory:file+'.readings',RequestError});
   const calendar = new Intl.DateTimeFormat('en-CA', { timeZone: config.SUKHAN_TIME_ZONE || 'Asia/Dubai', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23' });
   function clock() {
     const parts = Object.fromEntries(calendar.formatToParts(new Date()).map(({ type, value }) => [type, value]));
@@ -188,6 +190,10 @@ export function createPrivateSpace(config, { json, body, rate, requireText, narr
         return json(res,200,workspace(role,day));
       });
     }
+    if (['love-letter.mp4','love-letter.webp'].includes(action) && ['GET','HEAD'].includes(req.method)) {
+      if (!role) throw new RequestError(401,'Sign in to watch this story.');
+      return serveRoomFilm(req,res,action);
+    }
     if (action === 'voice-profile' && req.method === 'GET') {
       if (!role) throw new RequestError(401,'Enter your access key to read in Waleed’s voice.');
       if (!voiceProfile) throw new RequestError(404,'A personal voice hasn’t been set up.');
@@ -196,7 +202,7 @@ export function createPrivateSpace(config, { json, body, rate, requireText, narr
     if (req.method !== 'POST') throw new RequestError(405, 'Method unavailable.');
     if (req.headers['content-type']?.split(';')[0].trim() !== 'application/json') throw new RequestError(415, 'Send JSON.');
     if (!role || action === 'signin') rate(req);
-    const input = await body(req, action === 'seed-anthology' ? 4_000_000 : action === 'import' ? 350_000 : 24_000);
+    const input = await body(req, action==='reading' && role==='editor' ? 1_930_000 : action === 'seed-anthology' ? 4_000_000 : action === 'import' ? 350_000 : 24_000);
     if (!input || typeof input !== 'object') throw new RequestError(400, 'Send a valid request.');
     if (action === 'signin') {
       const key = digest(clean(input.key, 256));
@@ -214,6 +220,7 @@ export function createPrivateSpace(config, { json, body, rate, requireText, narr
       return json(res, 200, { signedIn: false });
     }
     if (!role) throw new RequestError(401, 'Enter your access key to open the private room.');
+    if (action==='reading') return json(res,200,await serialize(()=>readings(role,input)));
     if (action === 'listen') {
       rate(req);
       const language=input.language==='en'?'en':'ur';
