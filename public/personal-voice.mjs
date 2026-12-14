@@ -8,7 +8,7 @@ const weights=[
 export function speechChunks(text,language) {
   const lines=text.trim().split(/\s*\n\s*/u).filter(Boolean);
   const separator=language==='ur'?'۔':'.';
-  const combined=lines.map((line,index)=>index<lines.length-1&&!/[۔؟.!?]$/u.test(line)?line+separator:line).join(' ');
+  const combined=lines.map((line,index)=>index<lines.length-1&&!/[۔؟.!?،,؛;]$/u.test(line)?line+separator:line).join(' ');
   const parts=[];
   let part='';
   for (const word of combined.split(/\s+/u).filter(Boolean)) {

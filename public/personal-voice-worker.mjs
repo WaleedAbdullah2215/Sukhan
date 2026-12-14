@@ -2,11 +2,10 @@ import { OmniVoiceEngine } from '/voice-engine/omnivoice-engine.js';
 import { AudioDecoder } from '/voice-engine/audio-decoder.js';
 import { Qwen2Tokenizer } from '/voice-engine/qwen2-tokenizer.js';
 import { speechChunks, voiceDirectory, voiceRevision } from './personal-voice.mjs';
+import { planRecital, renderSpeech } from './recital.mjs';
 
 // Prompt layout and shifted diffusion schedule adapted from VocoLoco and OmniVoice (Apache-2.0).
 const weights='https://huggingface.co/Gigsu/vocoloco-onnx/resolve/'+voiceRevision+'/';
-const sampleRate=24000;
-const pauseSamples=3600;
 let models;
 const progress=(message,percent)=>postMessage({progress:message,percent});
 
@@ -70,9 +69,8 @@ async function loadModels() {
   } catch (error) { device.destroy(); throw error; }
 }
 
-async function speak(text,voice,language,{engine,decoder,tokenizer}) {
+async function speak({text,frames:target},voice,language,{engine,decoder,tokenizer}) {
   const timed=voice.tokens[0].length;
-  const target=Math.min(360,Math.max(26,Math.ceil(timed*text.length/voice.text.length*1.08)+12));
   const reference=voice.text.replace(/([۔؟])\.$/u,'$1');
   const prefix=tokenizer.encode('<|denoise|><|lang_start|>'+language+'<|lang_end|><|instruct_start|>None<|instruct_end|><|text_start|>'+reference+' '+text+'<|text_end|>');
   const mask=engine.cfg.MASK_ID;
@@ -109,36 +107,10 @@ async function speak(text,voice,language,{engine,decoder,tokenizer}) {
   } finally { plan.destroy(); }
 }
 
-function wav(clips) {
-  const count=clips.reduce((total,clip)=>total+clip.length,0)+pauseSamples*(clips.length-1);
-  const bytes=new ArrayBuffer(44+count*2);
-  const view=new DataView(bytes);
-  for (const [offset,mark] of [[0,'RIFF'],[8,'WAVE'],[12,'fmt '],[36,'data']]) {
-    for(let i=0;i<4;i++) view.setUint8(offset+i,mark.charCodeAt(i));
-  }
-  view.setUint32(4,bytes.byteLength-8,true);
-  view.setUint32(16,16,true);
-  view.setUint16(20,1,true);
-  view.setUint16(22,1,true);
-  view.setUint32(24,sampleRate,true);
-  view.setUint32(28,sampleRate*2,true);
-  view.setUint16(32,2,true);
-  view.setUint16(34,16,true);
-  view.setUint32(40,count*2,true);
-  let position=44;
-  for (const clip of clips) {
-    for (const sample of clip) {
-      view.setInt16(position,Math.round(Math.min(1,Math.max(-1,sample))*32767),true);
-      position+=2;
-    }
-    position+=pauseSamples*2;
-  }
-  return bytes;
-}
-
-self.onmessage=async ({data:{text,voice,language}})=>{
+self.onmessage=async ({data:{text,voice,language,pace}})=>{
   try {
-    const parts=speechChunks(text,language);
+    const normalized=speechChunks(text,language).join(' ');
+    const parts=planRecital(normalized,voice,pace);
     if (!parts.length) throw new Error('Add some text to read aloud.');
     models||=await loadModels();
     const clips=[];
@@ -146,7 +118,7 @@ self.onmessage=async ({data:{text,voice,language}})=>{
       progress(parts.length===1?'Reading in Waleed’s voice…':'Reading part '+(i+1)+' of '+parts.length+'…');
       clips.push(await speak(parts[i],voice,language==='en'?'en':'ur',models));
     }
-    const audio=wav(clips);
+    const audio=renderSpeech(clips);
     postMessage({audio},[audio]);
   } catch (error) {
     const message=error.name==='QuotaExceededError'?'There isn’t enough space to download Waleed’s voice.':error.message;
