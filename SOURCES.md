@@ -13,3 +13,5 @@ To rebuild, place divan.db and the Kaikki Urdu JSONL as urdu.jsonl in a temporar
 node --input-type=module -e "import{words,poems,references}from'./public/catalog.mjs';const originals=a=>a.filter(x=>!x.archive).map(x=>x.urdu);console.log(JSON.stringify({words:originals(words),poems:originals([...poems,...references])}))" > /tmp/edited.json
 python3 scripts/edition/source.py /tmp
 ```
+
+The curated rotation draws on [Rekhta’s most-read ghazals of 2026](https://www.rekhta.org/shayari/top-100-ghazals-of-2026/). The list identifies works, not ratings of their individual lines.

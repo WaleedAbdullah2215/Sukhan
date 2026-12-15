@@ -9,7 +9,7 @@ import { createRoom } from './room.mjs';
 import { readingKey } from './voice-takes.mjs';
 import { spokenUrdu } from './recital.mjs';
 import { voiceDownloadsRemaining } from './personal-voice.mjs';
-import { dailyDeck, readingDay, selectVerses, eras, forms } from './reading.mjs';
+import { curate, grouped, dailyDeck, readingDay, selectVerses, eras, forms } from './reading.mjs';
 import { recordings, spokenSource, tarannumSource } from './recitations.mjs';
 import { practiceQuestion, practiceStreak, markPractice, chainLetter, baitChoices, baitOpening, baitReply } from './practice.mjs';
 import { poetNotes } from './poet-notes.mjs';
@@ -37,7 +37,8 @@ const wordVerses=word=>{
   return selectVerses().filter(entry=>direct.includes(entry) || Object.values(entry.terms || {}).includes(word.id));
 };
 const verseWords=new Set([...poems,...references].flatMap(v=>Object.values(v.terms||{})));
-const dailyWords=words.filter(w=>verseWords.has(w.id)&&!w.title.includes('-e-'));
+const literary=w=>!w.archive || (w.part==='Noun' && w.urdu.length>=4 && !['دنیا','پانی','لڑکا','لڑکی','کھانا','کپڑا','روٹی'].includes(w.urdu));
+const dailyWords=words.filter(w=>literary(w)&&verseWords.has(w.id)&&!w.title.includes('-e-'));
 const dailyWord=dailyWords[day%dailyWords.length];
 
 const nav=[['home','Home'],['discover','Discover'],['our-sukhan','Our Sukhan'],['library','Library'],['words','Words'],['settings','Settings']];
@@ -171,7 +172,7 @@ function filterSelect(group,name,label,value,choices) {
 const moods=topics.map(([id,,label])=>[id,id+' · '+label]);
 function dailyReading() {
   const today=readingDay();
-  const items=dailyDeck(today,{mood:dailyMood,form:dailyForm});
+  const items=dailyDeck(today,{mood:dailyMood,form:dailyForm},state.settings.personal?state.saved:{});
   const key=dailyForm+'-'+dailyMood;
   const position=state.daily.day===today?Math.min(state.daily.positions?.[key] || 0,Math.max(0,items.length-1)):0;
   return {today,items,key,position,entry:items[position]};
@@ -206,10 +207,13 @@ function nextEdition(name){
   indexPage=0;
   if(name==='words'){
     wordFilter='';
-    wordDeck=freshDeck(words,key,store);
+    wordDeck=freshDeck(words.filter(literary),key,store).concat(words.filter(w=>!literary(w)));
   }else{
     shelfTab='Poetry';
-    poemDeck=freshDeck(selectVerses(),key,store);
+    const pool=selectVerses();
+    const singles=freshDeck(pool.filter(p=>p.type==='shair'),key+'-singles',store);
+    const rest=freshDeck(pool.filter(p=>p.type!=='shair'),key,store);
+    poemDeck=[...singles,...rest];
     poetDeck=freshDeck(poets,key+'-poets',store);
   }
 }
@@ -273,14 +277,15 @@ function home() {
 }
 function filteredPoems(){
   const {poet,form,era}=browseFilters;
-  if(!(topic||poet||form||era))return poemDeck;
+  const rank=items=>curate(items,state.settings.personal?state.saved:{});
+  if(!(topic||poet||form||era))return rank(poemDeck);
   const matches=new Set(selectVerses({mood:topic,...browseFilters}));
-  return poemDeck.filter(p=>matches.has(p));
+  return rank(poemDeck.filter(p=>matches.has(p)));
 }
 function verseListing(entry){
   const poet=byId[entry.poet];
   return '<div class="listed-verse"><button type="button" data-action="entry" data-value="'+entry.id+'">'+
-    ur(entry.urdu)+'<span class="byline">'+escape(poet.title)+'</span></button>'+favorite(entry)+'</div>';
+    ur(entry.urdu)+'<span class="byline">'+(entry.archive?'Ghazal · ':entry.type==='shair'?'Shair · ':'')+escape(poet.title)+'</span></button>'+favorite(entry)+'</div>';
 }
 function discover() {
   const entries=filteredPoems();
@@ -366,7 +371,7 @@ function related(entry,entries) {
 }
 function poetFeatures(entry) {
   const notes=poetNotes[entry.id];
-  const selections=selectVerses({poet:entry.id});
+  const selections=grouped(selectVerses({poet:entry.id}));
   const similar=poets.filter(item=>item!==entry).map(item=>({
     item,common:item.tags.filter(tag=>entry.tags.includes(tag))
   })).filter(item=>item.common.length).sort((a,b)=>b.common.length-a.common.length).slice(0,3);
@@ -381,7 +386,7 @@ function poetFeatures(entry) {
       similar.map(({item,common})=>entryRow(item,common.join(' · '))).join('')+'</div></section>':'');
 }
 function sendAsLetter(entry) {
-  if (role!=='editor' || entry.type!=='shair' || !Object.hasOwn(byId,entry.id)) return '';
+  if (role!=='editor' || (entry.type!=='shair' && !(entry.archive && entry.type==='ghazal')) || !Object.hasOwn(byId,entry.id)) return '';
   return room.hasSentCouplet(entry.id)?'<span class="letter-sent" tabindex="-1" data-letter="'+escape(entry.id)+'">Sent to Roha today</span>':btn('send-couplet','Send as a letter to Roha','outline quick-letter','our-sukhan',entry.id);
 }
 function versesForWord(word,matches=versesContaining(word)) {
@@ -420,6 +425,13 @@ function depthPanel(entry,explanation=null) {
       (Array.isArray(entry.example)?'<details><summary>Example sentence</summary><p>'+ur(entry.example[0])+'<br>'+escape(entry.example[1])+'</p></details>':extended('Example sentence',entry.example)):'')+
     '</section>';
 }
+function fromGhazal(entry){
+  if(!entry.archive||entry.type!=='ghazal')return '';
+  const siblings=poems.filter(p=>p.work===entry.work && p.id!==entry.id);
+  return '<section class="result"><h2>From the same ghazal</h2>'+
+    '<p class="ur" lang="ur" dir="rtl">'+escape(decodeURIComponent(entry.work.split('/wiki/')[1]).replaceAll('_',' '))+'</p>'+
+    source(entry.work,'Read the original ghazal')+siblings.map(verseListing).join('')+'</section>';
+}
 function resultEntry(entry) {
   const isPoetry=Boolean(entry.form) || ['shair','ghazal'].includes(entry.type);
   const poet=byId[entry.poet];
@@ -454,7 +466,7 @@ function resultEntry(entry) {
     (isPoetry&&aiAvailable?'<section class="result"><h2>Ask about this verse</h2><form id="followup-form" class="form-line verse-question">'+
     '<input class="field" name="question" aria-label="Follow-up question" placeholder="What is the poet referring to here?" required maxlength="450" value="'+escape(followupQuestion)+'"><button class="primary">'+askAssistant+'</button></form>'+
     '<p id="followup-answer" aria-live="polite">'+escape(followup)+'</p><div id="followup-listen">'+followupListen()+'</div></section>':'')+
-    (entry.type==='poet'?poetFeatures(entry):related(entry,context))+'</div>';
+    fromGhazal(entry)+(entry.type==='poet'?poetFeatures(entry):related(entry,context))+'</div>';
 }
 function followupListen() {
   const prefix=assistantName+' · ';
@@ -1327,7 +1339,7 @@ document.addEventListener('click',async event=>{
     case 'word-token': wordToken(value); break;
     case 'reading': {
       if (!entry?.urdu) break;
-      const deck=page==='home'?dailyReading().items:page==='discover'?filteredPoems():selectVerses();
+      const deck=page==='home'?dailyReading().items:page==='discover'?filteredPoems():grouped(selectVerses());
       readerOrigin=location.href;
       history.pushState({sukhanReader:true},'','#read/'+entry.id);
       showReader(entry,deck);
@@ -1412,7 +1424,8 @@ document.addEventListener('click',async event=>{
     }
     case 'daily-jump': document.querySelector('#daily-page')?.scrollIntoView({behavior:reducedMotion.matches?'instant':'smooth'}); break;
     case 'random': {
-      const choices=page==='discover'?filteredPoems():poems;
+      const pool=page==='discover'?filteredPoems():poems.filter(p=>!p.archive);
+      const choices=Math.random()<.6?pool.slice(0,12):pool;
       if (choices.length) showEntry(choices[Math.floor(Math.random()*choices.length)]);
       else announce('Change the poetry filters to pick a verse.');
       break;

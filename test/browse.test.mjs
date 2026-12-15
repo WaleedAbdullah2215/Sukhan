@@ -12,3 +12,12 @@ test('opening a new edition advances without repeating the previous page',()=>{
   }
   assert.ok(poets.length>50 && poems.every(p=>byId[p.poet]));
 });
+
+import {curate,selectVerses} from '../public/reading.mjs';
+test('standalone shairs exclude archive fragments and ghazals appear once per work',()=>{
+  const singles=selectVerses({form:'shair'});
+  assert.ok(singles.length && singles.every(p=>!p.archive));
+  const collection=curate(selectVerses()).filter(p=>p.archive);
+  assert.equal(new Set(collection.map(p=>p.work)).size,collection.length);
+  assert.ok(collection.length>1000);
+});

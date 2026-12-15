@@ -1,4 +1,4 @@
-const cacheName='sukhan-shell-v22';
+const cacheName='sukhan-shell-v23';
 const shell=['/','/index.html','/style.css','/app.mjs','/room.mjs','/card.mjs','/icons.mjs','/catalog.mjs','/search.mjs','/storage.mjs','/personal-voice.mjs','/app.webmanifest','/assets/nastaliq.ttf','/assets/cormorant.ttf','/assets/rose.webp','/assets/letter-stationery.webp','/assets/botanical-plate.webp','/assets/paper-grain.svg','/assets/ghalib.webp','/assets/icon-192.png','/assets/icon-512.png'];
 shell.push('/edition.mjs','/edition-data.mjs','/browse.mjs','/voice-takes.mjs','/recital.mjs','/garden.css','/garden.mjs','/assets/punjab.webp','/reading.mjs','/selections.mjs','/recitations.mjs','/practice.mjs','/poet-notes.mjs');
 self.addEventListener('install',event=>{

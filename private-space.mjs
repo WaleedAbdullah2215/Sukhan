@@ -235,7 +235,7 @@ export function createPrivateSpace(config, { json, body, rate, requireText, narr
     const day = today();
     if (role === 'editor' && action === 'send-couplet') {
       const poem = Object.hasOwn(byId,input.id) ? byId[input.id] : null;
-      if (poem?.type!=='shair') throw new RequestError(400,'Choose a sourced shair to send.');
+      if (poem?.type!=='shair' && !(poem?.archive && poem.type==='ghazal')) throw new RequestError(400,'Choose a sourced shair to send.');
       const id = 'sent-'+day+'-'+poem.id;
       if (!Object.hasOwn(state.letters,id)) {
         const entry = validateEntry({...letterSelection(poem),category:'Especially for you'});

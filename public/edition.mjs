@@ -51,7 +51,7 @@ export function addEdition(words,poems,poets) {
     const meaning=Array.from(glosses).join(' · ');
     if(!meaning)continue;
     poems.push({id:'divan-'+key,poet,urdu,roman,title:capital(roman.split('\n')[0]),terms,
-      type:'shair',form:'ghazal',archive:true,source:url,work:url,meaning,tags:[...tags]});
+      type:'ghazal',form:'ghazal',excerpt:true,archive:true,source:url,work:url,meaning,tags:[...tags]});
     if(!totals.has(poet))totals.set(poet,new Map());
     const counts=totals.get(poet);
     for(const tag of tags)counts.set(tag,(counts.get(tag)||0)+1);
