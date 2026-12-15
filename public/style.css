@@ -666,3 +666,16 @@ form input:is([type=checkbox],[type=range]){accent-color:var(--accent)}
 .keepsake:before,.keepsake:after{opacity:.4}
 .plate-title .ur{text-shadow:0 1px 5px #16052066}
 @media(max-width:480px){.word-index .folio-tools .outline{font-size:.77rem}.index-search input{font-size:1rem}.folio-title .search-form{border-radius:26px}}
+.settings-links{margin-block:16px 28px}
+#sheet[data-tour]{width:min(440px,calc(100% - 24px));border-radius:24px;padding:24px}
+.tour-progress{display:flex;gap:6px;margin-bottom:18px}
+.tour-progress i{height:4px;flex:1;background:var(--line);border-radius:8px}
+.tour-progress .filled{background:var(--accent)}
+.tour-search{display:flex;align-items:center;gap:12px;border-radius:32px;padding:12px 18px;width:100%;background:var(--accent-tint);color:var(--accent);border:0;margin-bottom:14px}
+.tour-search svg:last-child{margin-inline-start:auto}
+.tour-verse{text-align:center;padding:14px;background:#492039 url(/assets/paper-grain.svg);border-radius:18px 5px;color:#ffdfa8}
+.tour-verse .ur{font-size:1.3rem;line-height:2.45;color:#fff6e9;margin-bottom:8px}
+.tour-word{background:none;border:0;color:#ffdb91;text-decoration:underline;text-underline-offset:7px;padding:0 4px;min-height:44px}
+.tour-verse .favorite{display:flex;margin:10px auto 0;background:#fffbef;color:#a02e4f}
+.tour-note{margin:12px 0;color:var(--accent)}
+.tour .actions{justify-content:space-between}

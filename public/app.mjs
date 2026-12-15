@@ -42,7 +42,7 @@ const dailyWords=words.filter(w=>literary(w)&&verseWords.has(w.id)&&!w.title.inc
 const dailyWord=dailyWords[day%dailyWords.length];
 
 const nav=[['home','Home'],['discover','Discover'],['our-sukhan','Our Sukhan'],['library','Library'],['words','Words'],['settings','Settings']];
-const mobileNav=[['home','Home','home'],['discover','Search','search'],['library','Library','library'],['words','Words','book']];
+const mobileNav=[['home','Home','home'],['discover','Discover','discover'],['library','Library','library'],['words','Words','book']];
 const labels={word:'Word',...Object.fromEntries(forms),poet:'Poet',question:'Literary question'};
 const assistantName='Rowa’s AI Assistant';
 const askAssistant='Ask '+assistantName;
@@ -128,10 +128,7 @@ function theme() {
   document.documentElement.style.setProperty('--urdu-leading',state.settings.urduSpacing);
   tintBrowser();
   document.querySelector('.appearance').innerHTML=icon(dark?'sun':'moon',19);
-  const roomLink=document.querySelector('.mobile-room');
   const settingsLink=document.querySelector('.mobile-settings');
-  roomLink.innerHTML=icon('our-sukhan',19);
-  roomLink.setAttribute('aria-label',translated('Our Sukhan'));
   settingsLink.innerHTML=icon('settings',19);
   settingsLink.setAttribute('aria-label',translated('Settings'));
 }
@@ -621,7 +618,7 @@ function readingSlider(key,label,min,max,step) {
 }
 function settings() {
   const appearances=[['system','Match device','settings'],['light','Daylight','sun'],['dark','Midnight','moon']];
-  return '<header class="settings-heading"><h1>Settings</h1><p>Set the pace and light of your reading room.</p></header><div class="preferences-layout">'+
+  return '<header class="settings-heading"><h1>Settings</h1><p>Set the pace and light of your reading room.</p></header><div class="actions settings-links"><a class="outline" href="#our-sukhan">'+icon('our-sukhan',18)+translated('Our Sukhan')+(role?'':' · Sign in')+'</a>'+btn('tour','Replay introduction','outline','book','0')+'</div><div class="preferences-layout">'+
     '<section class="result appearance-panel"><h2>Appearance</h2><div class="appearance-options" aria-label="Reading room appearance">'+appearances.map(([id,label,symbol])=>
       '<button class="appearance-option sample-'+id+'" data-action="set-theme" data-value="'+id+'" aria-pressed="'+(state.settings.theme===id)+'"><span class="palette-page" aria-hidden="true"><span class="ur">سخن</span></span><span>'+icon(symbol,16)+translated(label)+'</span></button>').join('')+'</div></section>'+
     '<section class="result preference-panel"><h2>Reading</h2>'+
@@ -649,7 +646,7 @@ function render() {
     return '<a class="nav-link" href="#'+value+'"'+(current?' aria-current="page"':'')+'>'+
       icon(symbol || value,17)+'<span'+(translated(label)!==label?' lang="ur"':'')+'>'+escape(translated(label))+'</span></a>';
   }).join('');
-  document.querySelector('#desktop-nav').innerHTML=navHTML(nav.filter(([key])=>key!=='settings'));
+  document.querySelector('#desktop-nav').innerHTML=navHTML(nav.filter(([key])=>!['settings','our-sukhan'].includes(key)));
   document.documentElement.toggleAttribute('data-home',page==='home');
   document.querySelectorAll('a[href="#settings"]').forEach(link=>{
     if(page==='settings') link.setAttribute('aria-current','page');
@@ -767,6 +764,31 @@ async function runSearch(raw,online=true) {
   pending=false;
   render();
 }
+const tourKey='sukhan-intro-v1';
+function tour(step=0){
+  const sample=byId['ishq-ne-ghalib'];
+  const titles=['Find a half-remembered line','Tap a word','Save to your library'];
+  const copy=['Try a few words in Urdu or Roman Urdu. Even “ishk ne ghalib” can find this shair.',
+    'Tap the underlined word to see its meaning without leaving the verse.',
+    'Tap the heart to keep this shair. You can find it again in Library.'];
+  const [first,second]=sample.urdu.split('\n');
+  const verse='<p class="ur" dir="rtl" lang="ur">'+(step===1?btn('tour-word','عشق','tour-word')+escape(first.slice(3)):escape(first))+'<br>'+escape(second)+'</p>';
+  dialog.dataset.tour=String(step);
+  showSheet(titles[step],'<div class="tour"><div class="tour-progress" aria-label="Step '+(step+1)+' of 3">'+
+    titles.map((_,i)=>'<i class="'+(i<=step?'filled':'')+'"></i>').join('')+'</div><p>'+copy[step]+'</p>'+
+    (step===0?'<button type="button" class="tour-search" data-action="tour-search">'+icon('search',20)+'ishk ne ghalib'+icon('arrow',19)+'</button>':'')+
+    '<div class="tour-verse">'+verse+'<span>Mirza Ghalib</span>'+
+    (step===2?favorite(sample):'')+'</div><p role="status" class="tour-note"></p>'+
+    '<div class="actions">'+(step?btn('tour','Back','text-button','',step-1):btn('close','Skip tour','text-button'))+
+    (step===2?btn('close','Finish','primary','arrow'):btn('tour','Next','primary','arrow',step+1))+'</div></div>');
+  dialog.scrollTop=0;
+}
+function finishTour(){
+  if(dialog.dataset.tour===undefined)return;
+  delete dialog.dataset.tour;
+  try{localStorage.setItem(tourKey,'done');}catch{}
+}
+dialog.addEventListener('cancel',finishTour);
 function showSheet(title,html) {
   sheetRequest?.abort();
   releasePhoto();
@@ -1247,6 +1269,7 @@ function libraryText(title,rows) {
   return [title,...entries].join('\n\n');
 }
 function closeSheet() {
+  finishTour();
   if (!dialog.open) return;
   endSheetActivity();
   dialog.close();
@@ -1362,6 +1385,14 @@ document.addEventListener('click',async event=>{
       break;
     }
     case 'depth': depth=value; render(); requestAnimationFrame(()=>main.querySelector('[data-action="depth"][data-value="'+value+'"]')?.focus({preventScroll:true})); break;
+    case 'tour':tour(Number(value));break;
+    case 'tour-search':
+      dialog.querySelector('.tour-note').textContent=lookup('ishk ne ghalib').matches.some(p=>p.id==='ishq-ne-ghalib')?'Found in Sukhan · Ishq ne Ghalib':'Try searching for “ishq ne ghalib” on Home.';
+      reveal(dialog.querySelector('.tour-verse'),'--motion-sheet');
+      break;
+    case 'tour-word':
+      dialog.querySelector('.tour-note').textContent='Ishq · '+byId.ishq.meaning;
+      break;
     case 'favorite': {
       if (!entry) return;
       const added=!state.saved[value];
@@ -1369,6 +1400,10 @@ document.addEventListener('click',async event=>{
       else { saveEntry(state,entry); if(commit()) announce('Saved to your library'); }
       const wasInSheet=dialog.contains(control);
       render();
+      if(dialog.open && dialog.dataset.tour==='2'){
+        control.outerHTML=favorite(entry);
+        dialog.querySelector('.tour-note').textContent=added?'Saved in Library':'Removed from Library';
+      }
       if(dialog.open && dialog.dataset.word===value) wordSheet(entry);
       if(dialog.open && dialog.dataset.flash!=='') flash(Number(dialog.dataset.flash),dialog.dataset.reveal==='true');
       const target=[...(wasInSheet?dialog:main).querySelectorAll('[data-action="favorite"]')].find(button=>button.dataset.value===value);
@@ -1692,7 +1727,10 @@ theme();
 dialog.dataset.flash='';
 dialog.dataset.word='';
 openRoute();
-if (page!=='our-sukhan') room.refresh();
+if (page!=='our-sukhan') room.refresh().then(()=>{
+  if(page!=='home'||location.search||incoming||dialog.open||document.activeElement!==document.body)return;
+  try{if(!localStorage.getItem(tourKey))tour();}catch{}
+});
 const queryParams=new URLSearchParams(location.search);
 const incoming=queryParams.get('q') || queryParams.get('text') || (queryParams.has('share')?queryParams.get('title') || queryParams.get('url'):'');
 if (incoming) history.replaceState(null,'',location.pathname);
